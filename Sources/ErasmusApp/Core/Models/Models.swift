@@ -44,9 +44,12 @@ struct ErasmusPost: Identifiable, Codable, Equatable {
     let participantsNeeded: Int?
     var isVerifiedBusiness: Bool?
     var isPromoted: Bool?
+    // Housing-specific fields (nil en otros tipos — compatibilidad con posts viejos)
+    var address: String?
+    var rooms: Int?
+    var expensesIncluded: Bool?
 
-    // Custom init to provide defaults for existing code
-    init(id: UUID = UUID(), userId: String, type: PostType, title: String, description: String, location: String?, destination: String, date: Date?, isPaid: Bool?, price: Double?, allowSignups: Bool?, visibility: Visibility, imageName: String?, category: String?, contact: String?, isReported: Bool? = false, rating: Int? = nil, participantsNeeded: Int? = nil, isVerifiedBusiness: Bool? = false, isPromoted: Bool? = false) {
+    init(id: UUID = UUID(), userId: String, type: PostType, title: String, description: String, location: String?, destination: String, date: Date?, isPaid: Bool?, price: Double?, allowSignups: Bool?, visibility: Visibility, imageName: String?, category: String?, contact: String?, isReported: Bool? = false, rating: Int? = nil, participantsNeeded: Int? = nil, isVerifiedBusiness: Bool? = false, isPromoted: Bool? = false, address: String? = nil, rooms: Int? = nil, expensesIncluded: Bool? = nil) {
         self.id = id
         self.userId = userId
         self.type = type
@@ -67,6 +70,9 @@ struct ErasmusPost: Identifiable, Codable, Equatable {
         self.participantsNeeded = participantsNeeded
         self.isVerifiedBusiness = isVerifiedBusiness
         self.isPromoted = isPromoted
+        self.address = address
+        self.rooms = rooms
+        self.expensesIncluded = expensesIncluded
     }
     
     static func ==(lhs: ErasmusPost, rhs: ErasmusPost) -> Bool {

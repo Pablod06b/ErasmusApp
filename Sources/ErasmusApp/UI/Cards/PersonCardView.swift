@@ -12,7 +12,7 @@ struct PersonCardView: View {
                 // Profile image
                 Group {
                     if !profile.photoURL.isEmpty, let url = URL(string: profile.photoURL) {
-                        AsyncImage(url: url) { phase in
+                        CachedAsyncImage(url: url) { phase in
                             switch phase {
                             case .success(let image): image.resizable().scaledToFill()
                             default: personPlaceholder

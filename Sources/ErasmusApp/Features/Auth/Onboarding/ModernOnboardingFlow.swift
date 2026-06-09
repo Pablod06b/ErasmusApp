@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UserNotifications
+import FirebaseAuth
 
 
 struct ModernOnboardingFlow: View {
@@ -16,6 +17,15 @@ struct ModernOnboardingFlow: View {
     @State private var password: String = ""
     @State private var username: String = ""
     @State private var showPassword: Bool = false
+
+    // Teléfono
+    @State private var phonePrefix: String = "+34"
+    @State private var phoneNumber: String = ""
+    @State private var otpCode: String = ""
+    @State private var phoneVerificationError: String? = nil
+    @State private var phoneCooldown: Int = 0     // segundos restantes para reenviar
+    @State private var didSendInitialSMS: Bool = false
+    @StateObject private var phoneAuth = PhoneAuthManager.shared
     
     // Universidad y estudios
     @State private var universidadBusqueda: String = ""
@@ -29,6 +39,7 @@ struct ModernOnboardingFlow: View {
     // Destino
     @State private var destinoBusqueda: String = ""
     @State private var destinoSeleccionado: String = ""
+    @State private var fechaInicioErasmus: Date = Date()
     
     // Idiomas e intereses
     @State private var idiomaEntrada: String = ""
@@ -102,6 +113,29 @@ struct ModernOnboardingFlow: View {
         } message: {
             Text(errorMessage)
         }
+        .onAppear {
+            // Si el usuario ya está autenticado (p.ej. Google Sign-In), saltamos
+            // los pasos de email/password y verificación de teléfono y prefilleamos
+            // los datos básicos disponibles desde la cuenta de Google.
+            if let existing = authManager.currentUser {
+                if email.isEmpty { email = existing.email }
+                if nombre.isEmpty { nombre = existing.displayName }
+                if username.isEmpty {
+                    username = existing.username.isEmpty
+                        ? existing.email.components(separatedBy: "@").first ?? ""
+                        : existing.username
+                }
+                if currentStep == .registro1 || currentStep == .verificacionTelefono {
+                    currentStep = .fotoPerfil
+                }
+            }
+        }
+    }
+
+    /// True cuando el flujo lo está completando un usuario ya autenticado
+    /// (Google, Apple, etc.). En ese caso no creamos cuenta nueva.
+    private var isSocialLogin: Bool {
+        authManager.currentUser != nil && authManager.isAuthenticated
     }
     
     // MARK: - Header
@@ -109,9 +143,11 @@ struct ModernOnboardingFlow: View {
         VStack(spacing: 16) {
             // Progress indicator
             HStack(spacing: 8) {
-                ForEach(0..<OnboardingStep.allCases.count, id: \.self) { index in
+                let visible = OnboardingStep.visibleSteps
+                let currentVisibleIndex = visible.firstIndex(of: currentStep) ?? 0
+                ForEach(0..<visible.count, id: \.self) { index in
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(index <= currentStep.rawValue ? Color.blue : Color.gray.opacity(0.3))
+                        .fill(index <= currentVisibleIndex ? Color.blue : Color.gray.opacity(0.3))
                         .frame(height: 4)
                         .animation(.easeInOut(duration: 0.3), value: currentStep)
                 }
@@ -135,7 +171,7 @@ struct ModernOnboardingFlow: View {
                 
                 Spacer()
                 
-                Text("\(currentStep.rawValue + 1)/\(OnboardingStep.allCases.count)")
+                Text("\((OnboardingStep.visibleSteps.firstIndex(of: currentStep) ?? 0) + 1)/\(OnboardingStep.visibleSteps.count)")
                     .font(.caption)
                     .fontWeight(.medium)
                     .foregroundColor(.secondary)
@@ -155,6 +191,8 @@ struct ModernOnboardingFlow: View {
                 switch currentStep {
                 case .registro1:
                     AnyView(registro1View)
+                case .verificacionTelefono:
+                    AnyView(verificacionTelefonoView)
                 case .fotoPerfil:
                     AnyView(fotoPerfilView)
                 case .universidad:
@@ -185,15 +223,28 @@ struct ModernOnboardingFlow: View {
     // MARK: - Bottom Section
     private var bottomSection: some View {
         VStack(spacing: 16) {
-            if currentStep != .registro1 && currentStep != .completado {
-                Button(action: goBack) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 16, weight: .medium))
-                        Text("Atrás")
-                            .font(.system(size: 16, weight: .medium))
+            HStack {
+                if currentStep != .registro1 && currentStep != .completado {
+                    Button(action: goBack) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .medium))
+                            Text("Atrás")
+                                .font(.system(size: 16, weight: .medium))
+                        }
+                        .foregroundColor(.blue)
                     }
-                    .foregroundColor(.blue)
+                }
+
+                Spacer()
+
+                if isOptionalStep(currentStep) {
+                    Button(action: skipCurrent) {
+                        Text("Saltar")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .underline()
+                    }
                 }
             }
             
@@ -244,86 +295,306 @@ struct ModernOnboardingFlow: View {
     }
     
     // MARK: - Screen Views
+
+    /// Registro paso 1 — diseño pulido con gradientes, vidrio y validación en vivo.
     private var registro1View: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 18) {
+            // Hero decorativo
+            ZStack {
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.blue.opacity(0.7), .purple.opacity(0.7)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 88, height: 88)
+                    .blur(radius: 24)
+                Image(systemName: "graduationcap.fill")
+                    .font(.system(size: 38, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 78, height: 78)
+                    .background(
+                        LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .shadow(color: .blue.opacity(0.4), radius: 16, x: 0, y: 6)
+            }
+            .padding(.bottom, 6)
+
             ModernInputField(
                 title: "Nombre y apellidos",
-                placeholder: "Tu nombre completo",
+                placeholder: "Pablo Domínguez",
                 text: $nombre,
-                icon: "👤"
+                icon: "👤",
+                validation: { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
+                errorMessage: "Necesitamos un nombre para tu perfil",
+                autocapitalization: .words
             )
-            
-            VStack(alignment: .leading, spacing: 8) {
-                ModernInputField(
-                    title: "Email",
-                    placeholder: "tucorreo@ejemplo.com",
-                    text: $email,
-                    icon: "📧",
-                    keyboardType: .emailAddress
-                )
-                
-                if !emailError.isEmpty {
-                    Text(emailError)
-                        .font(.caption)
-                        .foregroundColor(.red)
-                        .transition(.opacity)
-                }
-            }
-            
-            VStack(alignment: .leading, spacing: 8) {
-                ModernSecureField(
-                    title: "Contraseña",
-                    placeholder: "Mínimo 6 caracteres, 1 mayúscula, 1 número",
-                    text: $password,
-                    showPassword: $showPassword,
-                    icon: "🔒"
-                )
-                
-                // Password validation indicators
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Image(systemName: password.count >= 6 ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundColor(password.count >= 6 ? .green : .red)
-                            .font(.caption)
-                        Text("Mínimo 6 caracteres")
-                            .font(.caption)
-                            .foregroundColor(password.count >= 6 ? .green : .secondary)
-                    }
-                    
-                    HStack(spacing: 8) {
-                        Image(systemName: password.rangeOfCharacter(from: CharacterSet.uppercaseLetters) != nil ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundColor(password.rangeOfCharacter(from: CharacterSet.uppercaseLetters) != nil ? .green : .red)
-                            .font(.caption)
-                        Text("Al menos 1 mayúscula")
-                            .font(.caption)
-                            .foregroundColor(password.rangeOfCharacter(from: CharacterSet.uppercaseLetters) != nil ? .green : .secondary)
-                    }
-                    
-                    HStack(spacing: 8) {
-                        Image(systemName: password.rangeOfCharacter(from: CharacterSet.decimalDigits) != nil ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundColor(password.rangeOfCharacter(from: CharacterSet.decimalDigits) != nil ? .green : .red)
-                            .font(.caption)
-                        Text("Al menos 1 número")
-                            .font(.caption)
-                            .foregroundColor(password.rangeOfCharacter(from: CharacterSet.decimalDigits) != nil ? .green : .secondary)
-                    }
-                }
-                .padding(.top, 4)
-                
-                if !passwordError.isEmpty {
-                    Text(passwordError)
-                        .font(.caption)
-                        .foregroundColor(.red)
-                        .transition(.opacity)
-                }
-            }
-            
+
+            ModernInputField(
+                title: "Email",
+                placeholder: "tu@email.com",
+                text: $email,
+                icon: "📧",
+                keyboardType: .emailAddress,
+                validation: { isValidEmail($0) && !isDisposableEmail($0) },
+                errorMessage: "Email no válido o de un proveedor temporal"
+            )
+
             ModernInputField(
                 title: "Nombre de usuario",
-                placeholder: "@usuario",
+                placeholder: "@pablo",
                 text: $username,
-                icon: "👤"
+                icon: "@",
+                validation: { isValidUsername($0) },
+                errorMessage: "Mínimo 3 caracteres, sólo letras/números/_/."
             )
+
+            ModernPhoneField(
+                title: "Teléfono",
+                prefix: $phonePrefix,
+                phone: $phoneNumber,
+                validation: { $0.count >= 6 && $0.count <= 15 },
+                errorMessage: "Introduce un número válido"
+            )
+
+            ModernSecureField(
+                title: "Contraseña",
+                placeholder: "Mínimo 6, una mayúscula y un número",
+                text: $password,
+                showPassword: $showPassword,
+                icon: "🔒",
+                validation: { isValidPassword($0) },
+                errorMessage: "Mínimo 6 caracteres, 1 mayúscula, 1 número"
+            )
+
+            // Indicador de fortaleza compacto
+            passwordStrengthBar
+                .padding(.top, 2)
+
+            // Mensaje legal pequeño
+            Text("Al continuar aceptas los Términos y la Política de Privacidad. Te enviaremos un email y un SMS para verificar tu cuenta.")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+        }
+    }
+
+    /// Barra horizontal compacta de fortaleza de contraseña.
+    private var passwordStrengthBar: some View {
+        let score = passwordScore(password)
+        let (label, color): (String, Color) = {
+            switch score {
+            case 0: return ("Vacía", .gray)
+            case 1: return ("Débil", .red)
+            case 2: return ("Mejorable", .orange)
+            case 3: return ("Buena", .yellow)
+            default: return ("Fuerte", .green)
+            }
+        }()
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                ForEach(0..<4, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(i < score ? color : Color.gray.opacity(0.25))
+                        .frame(height: 4)
+                        .animation(.easeOut(duration: 0.2), value: score)
+                }
+            }
+            HStack {
+                Text("Seguridad: ")
+                    .font(.caption2).foregroundColor(.secondary)
+                Text(label)
+                    .font(.caption2).fontWeight(.semibold)
+                    .foregroundColor(color)
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func passwordScore(_ pwd: String) -> Int {
+        var score = 0
+        if pwd.count >= 6 { score += 1 }
+        if pwd.rangeOfCharacter(from: .uppercaseLetters) != nil { score += 1 }
+        if pwd.rangeOfCharacter(from: .decimalDigits) != nil { score += 1 }
+        if pwd.count >= 10 || pwd.rangeOfCharacter(from: CharacterSet(charactersIn: "!@#$%^&*()_+-=[]{}|;:,.<>?")) != nil { score += 1 }
+        return score
+    }
+
+    private func isValidUsername(_ s: String) -> Bool {
+        guard s.count >= 3 else { return false }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._"))
+        return s.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
+    /// Bloquea dominios desechables conocidos.
+    private func isDisposableEmail(_ email: String) -> Bool {
+        let lower = email.lowercased()
+        let disposable = [
+            "tempmail", "guerrillamail", "10minutemail", "mailinator",
+            "yopmail", "throwaway", "trashmail", "fake", "getairmail",
+            "dispostable", "sharklasers", "spam4.me", "maildrop"
+        ]
+        return disposable.contains { lower.contains($0) }
+    }
+
+    // MARK: - Verificación de teléfono (paso nuevo entre registro1 y fotoPerfil)
+    private var verificacionTelefonoView: some View {
+        VStack(spacing: 24) {
+            // Icono
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [.blue.opacity(0.7), .purple.opacity(0.7)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 88, height: 88).blur(radius: 24)
+                Image(systemName: "message.fill")
+                    .font(.system(size: 38, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 78, height: 78)
+                    .background(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .shadow(color: .blue.opacity(0.4), radius: 16, x: 0, y: 6)
+            }
+
+            VStack(spacing: 6) {
+                Text("Te hemos enviado un código a")
+                    .font(.subheadline).foregroundColor(.secondary)
+                Text("\(phonePrefix) \(phoneNumber)")
+                    .font(.title3).fontWeight(.bold)
+            }
+
+            OTPField(code: $otpCode, length: 6)
+                .padding(.vertical, 8)
+
+            if let error = phoneVerificationError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundColor(.red)
+                    .padding(.horizontal, 8)
+                    .multilineTextAlignment(.center)
+            }
+
+            #if targetEnvironment(simulator)
+            // Pista discreta para devs: en simulator hay que usar números de prueba
+            VStack(spacing: 4) {
+                HStack(spacing: 4) {
+                    Image(systemName: "info.circle.fill")
+                    Text("Simulador detectado")
+                }
+                .font(.caption2).fontWeight(.semibold)
+                .foregroundColor(.blue)
+                Text("Configura un número de prueba en Firebase Console y úsalo aquí. En device real funciona normal.")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 24)
+            #endif
+
+            HStack(spacing: 16) {
+                if phoneCooldown > 0 {
+                    Text("Reenviar en \(phoneCooldown)s")
+                        .font(.footnote).foregroundColor(.secondary)
+                } else {
+                    Button("Reenviar código") {
+                        Task { await resendSMS() }
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(.blue)
+                }
+                Text("·").foregroundColor(.secondary)
+                Button("Cambiar número") {
+                    withAnimation { currentStep = .registro1 }
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(.secondary)
+            }
+
+            if phoneAuth.isVerifying {
+                ProgressView("Verificando...").padding(.top, 6)
+            }
+        }
+        .task {
+            // La primera vez que se llega a este paso, enviamos el SMS automáticamente
+            if !didSendInitialSMS {
+                didSendInitialSMS = true
+                await sendInitialSMS()
+            }
+        }
+    }
+
+    /// Envía el primer SMS de verificación al llegar a este paso.
+    private func sendInitialSMS() async {
+        phoneVerificationError = nil
+        let fullNumber = "\(phonePrefix)\(phoneNumber)"
+        do {
+            _ = try await phoneAuth.sendCode(to: fullNumber)
+            startResendCooldown()
+        } catch {
+            phoneVerificationError = friendlyPhoneError(error)
+        }
+    }
+
+    private func resendSMS() async {
+        guard phoneCooldown == 0 else { return }
+        otpCode = ""
+        await sendInitialSMS()
+    }
+
+    private func startResendCooldown() {
+        phoneCooldown = 60
+        Task {
+            while phoneCooldown > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                await MainActor.run { phoneCooldown -= 1 }
+            }
+        }
+    }
+
+    private func friendlyPhoneError(_ error: Error) -> String {
+        let ns = error as NSError
+        switch ns.code {
+        case AuthErrorCode.invalidPhoneNumber.rawValue:
+            return "El número no es válido. Revísalo y vuelve a intentar."
+        case AuthErrorCode.tooManyRequests.rawValue:
+            return "Demasiados intentos. Espera unos minutos."
+        case AuthErrorCode.quotaExceeded.rawValue:
+            return "Servicio temporalmente no disponible. Inténtalo más tarde."
+        case AuthErrorCode.invalidVerificationCode.rawValue:
+            return "El código no coincide. Revisa el SMS y vuelve a intentar."
+        case AuthErrorCode.sessionExpired.rawValue:
+            return "El código ha caducado. Pide uno nuevo."
+        case AuthErrorCode.missingAppToken.rawValue,
+             AuthErrorCode.notificationNotForwarded.rawValue,
+             AuthErrorCode.appNotVerified.rawValue:
+            // Errores típicos del simulator o cuando no llega APNS
+            #if targetEnvironment(simulator)
+            return "Estás en el simulador. Configura un número de prueba en Firebase Console (Authentication › Settings › Phone numbers for testing) y úsalo aquí."
+            #else
+            return "No pudimos verificar el dispositivo. Comprueba tu conexión y vuelve a intentar."
+            #endif
+        default:
+            // Si llega un texto técnico crudo, devolvemos algo genérico
+            let raw = ns.localizedDescription
+            if raw.contains("swizzling") || raw.contains("UIApplicationDelegate") {
+                return "No se pudo verificar el dispositivo. Intenta de nuevo o usa otro número."
+            }
+            return raw
+        }
+    }
+
+    /// Comprueba que tenemos un OTP de 6 dígitos y avanza. La validación real
+    /// (link con Firebase Auth) ocurre en submitRegistration usando la credential
+    /// construida con (verificationID, otpCode).
+    private func verifyPhoneCode() async {
+        guard otpCode.count == 6, phoneAuth.verificationID != nil else { return }
+        phoneVerificationError = nil
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+            currentStep = currentStep.next
         }
     }
     
@@ -384,35 +655,81 @@ struct ModernOnboardingFlow: View {
         }
     }
     
+    @State private var pendingComingSoonCity: AppCity? = nil
+
     private var destinoAView: some View {
         VStack(spacing: 24) {
-            ModernSearchField(
-                title: "Buscar destino",
-                placeholder: "Escribe tu ciudad...",
-                text: $destinoBusqueda,
-                selection: $destinoSeleccionado,
-                suggestions: sampleDestinos(),
-                icon: "🗺️"
-            )
-            
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Ciudades populares")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Disponibles ahora")
                     .font(.headline)
                     .foregroundColor(.primary)
-                
+
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 12) {
-                    ForEach(["Salamanca", "Madrid", "Barcelona", "Valencia", "Sevilla", "Granada"], id: \.self) { city in
+                    ForEach(AvailableCities.active) { city in
                         ModernCityCard(
-                            city: city,
-                            isSelected: destinoSeleccionado == city
+                            city: city.name,
+                            isSelected: destinoSeleccionado == city.name
                         ) {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                destinoSeleccionado = city
+                                destinoSeleccionado = city.name
                             }
                         }
                     }
                 }
             }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Próximamente")
+                        .font(.headline).foregroundColor(.primary)
+                    Spacer()
+                    Text("Apúntate y te avisamos")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 10) {
+                    ForEach(AvailableCities.comingSoon) { city in
+                        Button(action: { pendingComingSoonCity = city }) {
+                            HStack(spacing: 6) {
+                                Text(city.flag)
+                                Text(city.name)
+                                    .font(.subheadline).fontWeight(.medium)
+                                    .foregroundColor(.primary)
+                                Spacer()
+                                Image(systemName: "bell.badge")
+                                    .font(.caption).foregroundColor(.orange)
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 10)
+                            .background(Color(UIColor.secondarySystemBackground))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(Color.orange.opacity(0.25), lineWidth: 1)
+                            )
+                            .cornerRadius(10)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+            }
+            .sheet(item: $pendingComingSoonCity) { city in
+                CityComingSoonView(city: city)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("¿Cuándo empieza tu Erasmus?")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                DatePicker(
+                    "Fecha de inicio",
+                    selection: $fechaInicioErasmus,
+                    displayedComponents: [.date]
+                )
+                .datePickerStyle(.compact)
+                .labelsHidden()
+                Text("Solo lo usaremos para mostrarlo en tu perfil.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.top, 8)
         }
     }
     
@@ -729,19 +1046,44 @@ struct ModernOnboardingFlow: View {
         }
     }
     
+    /// Pasos que el usuario puede saltar (foto, idiomas, grupos)
+    private func isOptionalStep(_ step: OnboardingStep) -> Bool {
+        switch step {
+        case .fotoPerfil, .idiomas, .grupos:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Avanza al siguiente paso sin validar el actual
+    private func skipCurrent() {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+            currentStep = currentStep.next
+        }
+    }
+
     private func goNext() {
         guard canContinue else { return }
-        
+
         if currentStep == .completado {
             onFinish()
             return
         }
-        
-        if currentStep == .permisos {
-            currentStep = .verificacion
+
+        if currentStep == .verificacionTelefono {
+            Task { await verifyPhoneCode() }
             return
         }
-        
+
+        if currentStep == .permisos {
+            // Saltamos siempre la pantalla obligatoria de verificación de email.
+            // El email se envía solo en submitRegistration() y el usuario
+            // verá un banner persistente en Home con "Verificar más tarde".
+            submitRegistration()
+            return
+        }
+
         if currentStep == .verificacion {
             submitRegistration()
             return
@@ -775,22 +1117,75 @@ struct ModernOnboardingFlow: View {
                     camera: permisoCamara
                 )
                 
-                // Create user account first
-                try await authManager.signUpWithOnboarding(
-                    email: email,
-                    password: password,
-                    displayName: nombre,
-                    username: username,
-                    university: universidadSeleccionada,
-                    career: carreraSeleccionada,
-                    erasmusStatus: estadoErasmus?.rawValue ?? "",
-                    destination: destinoSeleccionado,
-                    languages: idiomas,
-                    interests: Array(interesesSeleccionados),
-                    groupCode: opcionGrupo == .crear ? codigoGrupoGenerado : (opcionGrupo == .unirse ? codigoGrupo : nil),
-                    groupType: opcionGrupo?.rawValue,
-                    permissions: permissions
-                )
+                // Si ya hay cuenta (Google/Apple), sólo completamos los datos.
+                // Si no, creamos cuenta + perfil.
+                if isSocialLogin {
+                    try await authManager.completeOnboarding(
+                        displayName: nombre,
+                        username: username,
+                        university: universidadSeleccionada,
+                        career: carreraSeleccionada,
+                        erasmusStatus: estadoErasmus?.rawValue ?? "",
+                        destination: destinoSeleccionado,
+                        languages: idiomas,
+                        interests: Array(interesesSeleccionados),
+                        groupCode: opcionGrupo == .crear ? codigoGrupoGenerado : (opcionGrupo == .unirse ? codigoGrupo : nil),
+                        groupType: opcionGrupo?.rawValue,
+                        permissions: permissions
+                    )
+                } else {
+                    try await authManager.signUpWithOnboarding(
+                        email: email,
+                        password: password,
+                        displayName: nombre,
+                        username: username,
+                        university: universidadSeleccionada,
+                        career: carreraSeleccionada,
+                        erasmusStatus: estadoErasmus?.rawValue ?? "",
+                        destination: destinoSeleccionado,
+                        languages: idiomas,
+                        interests: Array(interesesSeleccionados),
+                        groupCode: opcionGrupo == .crear ? codigoGrupoGenerado : (opcionGrupo == .unirse ? codigoGrupo : nil),
+                        groupType: opcionGrupo?.rawValue,
+                        permissions: permissions
+                    )
+                }
+
+                // Guardar fecha de inicio Erasmus en Firestore (formato ES: "Sept 2026")
+                let fmt = DateFormatter()
+                fmt.locale = Locale(identifier: "es_ES")
+                fmt.dateFormat = "MMM yyyy"
+                let formattedStart = fmt.string(from: fechaInicioErasmus).capitalized
+                let fullPhone = "\(phonePrefix)\(phoneNumber)"
+                var extraUpdates: [String: Any] = [
+                    "erasmusStartDate": formattedStart
+                ]
+                // Sólo guardamos el teléfono si realmente lo introdujo (los logins sociales lo saltan)
+                if !phoneNumber.isEmpty {
+                    extraUpdates["phoneNumber"] = fullPhone
+                }
+                try? await authManager.updateUserProfile(data: extraUpdates)
+
+                // Vincular el teléfono al usuario actual con la credential SMS
+                // (si la verificación caducó, el usuario verá un error y podrá repetir desde Ajustes)
+                if !otpCode.isEmpty, phoneAuth.verificationID != nil {
+                    do {
+                        try await phoneAuth.link(code: otpCode)
+                    } catch {
+                        print("No se pudo vincular el teléfono: \(error)")
+                        await MainActor.run {
+                            AppErrorManager.shared.report(
+                                "El código SMS caducó. Puedes verificar el teléfono más tarde desde Ajustes.",
+                                icon: "phone.badge.waveform"
+                            )
+                        }
+                    }
+                }
+
+                // Enviar email de verificación (asíncrono, no bloquea el onboarding)
+                Task {
+                    try? await authManager.sendEmailVerification()
+                }
                 
                 // Upload profile image safely to Firebase Storage
                 #if canImport(UIKit)
@@ -802,12 +1197,22 @@ struct ModernOnboardingFlow: View {
                         }
                     } catch {
                         print("Error uploading profile photo: \(error)")
+                        // No es bloqueante para el onboarding; avisamos pero seguimos.
+                        await MainActor.run {
+                            AppErrorManager.shared.report(
+                                "No se pudo subir tu foto. Puedes intentarlo de nuevo desde Ajustes.",
+                                icon: "photo.fill"
+                            )
+                        }
                     }
                 }
                 #endif
                 
                 requestSystemPermissions()
-                
+
+                // Sincronizar peticiones de ciudades guardadas antes del registro
+                Task { await CityRequestManager.shared.flushPending() }
+
                 await MainActor.run {
                     isSubmitting = false
                     currentStep = .completado
@@ -836,7 +1241,15 @@ struct ModernOnboardingFlow: View {
         switch currentStep {
         case .registro1:
             validateFields()
-            return !nombre.isEmpty && isValidEmail(email) && isValidPassword(password) && !username.isEmpty
+            return !nombre.trimmingCharacters(in: .whitespaces).isEmpty
+                && isValidEmail(email)
+                && !isDisposableEmail(email)
+                && isValidPassword(password)
+                && isValidUsername(username)
+                && phoneNumber.count >= 6
+                && phoneNumber.count <= 15
+        case .verificacionTelefono:
+            return otpCode.count == 6
         case .fotoPerfil:
             return true // Optional step
         case .universidad:
@@ -1151,11 +1564,18 @@ struct ImagePicker: UIViewControllerRepresentable {
 
 // MARK: - Models
 enum OnboardingStep: Int, CaseIterable {
-    case registro1 = 0, fotoPerfil, universidad, estado, destinoA, destinoB, idiomas, grupos, permisos, verificacion, completado
+    case registro1 = 0, verificacionTelefono, fotoPerfil, universidad, estado, destinoA, destinoB, idiomas, grupos, permisos, verificacion, completado
+
+    /// Pasos visibles en la UI (excluye .verificacion: el email se verifica
+    /// con un banner persistente en Home, no como pantalla bloqueante).
+    static var visibleSteps: [OnboardingStep] {
+        allCases.filter { $0 != .verificacion }
+    }
     
     var title: String {
         switch self {
         case .registro1: return "Crea tu cuenta"
+        case .verificacionTelefono: return "Verifica tu teléfono"
         case .fotoPerfil: return "Foto de perfil"
         case .universidad: return "Tu perfil académico"
         case .estado: return "¿En qué punto estás con tu Erasmus?"
@@ -1172,6 +1592,7 @@ enum OnboardingStep: Int, CaseIterable {
     var subtitle: String? {
         switch self {
         case .registro1: return "Completa tus datos básicos"
+        case .verificacionTelefono: return "Te enviamos un código por SMS"
         case .fotoPerfil: return "Añade una foto para que te reconozcan"
         case .universidad: return "Elige tu universidad y carrera"
         case .estado: return "Podrás actualizarlo en cualquier momento"
@@ -1187,6 +1608,7 @@ enum OnboardingStep: Int, CaseIterable {
     
     var buttonText: String {
         switch self {
+        case .verificacionTelefono: return "Verificar código"
         case .permisos: return "Aceptar y continuar"
         case .verificacion: return "Verificar cuenta"
         case .completado: return "¡Vamos allá!"

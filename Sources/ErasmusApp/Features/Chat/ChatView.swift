@@ -1,5 +1,6 @@
 // ChatView.swift
 import SwiftUI
+import PhotosUI
 
 // MARK: - Chat List (Mensajes tab)
 struct ChatView: View {
@@ -8,6 +9,13 @@ struct ChatView: View {
     @State private var showNewChatSheet = false
     @State private var navigateToConversationId: String? = nil
     @State private var searchText = ""
+
+    var initialConversationId: String? = nil
+
+    init(initialConversationId: String? = nil) {
+        self.initialConversationId = initialConversationId
+        _navigateToConversationId = State(initialValue: initialConversationId)
+    }
 
     var filteredConversations: [Conversation] {
         guard !searchText.isEmpty else { return chatManager.conversations }
@@ -171,19 +179,36 @@ struct ChatDetailView: View {
 
     var conversationId: String { conversation.id ?? "" }
 
+    @ViewBuilder
+    private func messageRow(_ message: ChatMessage) -> some View {
+        let isMe: Bool = message.senderId == authManager.currentUser?.id
+        let senderName: String? = isMe ? nil : conversation.otherUser?.name
+        MessageBubbleView(
+            message: message,
+            isFromCurrentUser: isMe,
+            senderName: senderName
+        )
+        .id(message.id)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // Error banner
             if let error = chatManager.messagesError {
-                HStack {
+                HStack(spacing: 8) {
                     Image(systemName: "wifi.exclamationmark")
-                    Text("Error de conexión. Revisa las reglas de Firestore.")
-                        .font(.caption)
+                    Text(error)
+                        .font(.caption).fontWeight(.medium)
+                        .lineLimit(2)
+                    Spacer(minLength: 4)
+                    Image(systemName: "xmark")
+                        .font(.caption2).fontWeight(.semibold)
+                        .foregroundColor(.white.opacity(0.85))
                 }
                 .foregroundColor(.white)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color.red.opacity(0.85))
+                .background(Color.orange.opacity(0.92))
                 .transition(.move(edge: .top))
                 .onTapGesture { chatManager.messagesError = nil }
             }
@@ -220,14 +245,7 @@ struct ChatDetailView: View {
                             .padding(.vertical, 60)
                         } else {
                             ForEach(chatManager.messages) { message in
-                                MessageBubbleView(
-                                    message: message,
-                                    isFromCurrentUser: message.senderId == authManager.currentUser?.id,
-                                    senderName: message.senderId == authManager.currentUser?.id
-                                        ? nil
-                                        : conversation.otherUser?.name
-                                )
-                                .id(message.id)
+                                messageRow(message)
                             }
                         }
 
@@ -249,9 +267,15 @@ struct ChatDetailView: View {
             }
 
             // Input bar
-            MessageInputBar(messageText: $messageText) {
-                sendMessage()
-            }
+            MessageInputBar(
+                messageText: $messageText,
+                onSend: { sendMessage() },
+                onPickImage: { image in
+                    Task {
+                        _ = await chatManager.sendImageMessage(conversationId: conversationId, image: image)
+                    }
+                }
+            )
         }
         .navigationTitle(conversation.otherUser?.name ?? "Chat")
         .navigationBarTitleDisplayMode(.inline)
@@ -259,7 +283,7 @@ struct ChatDetailView: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 if let avatarUrl = conversation.otherUser?.avatarUrl,
                    let url = URL(string: avatarUrl) {
-                    AsyncImage(url: url) { img in
+                    CachedAsyncImage(url: url) { img in
                         img.resizable().scaledToFill()
                     } placeholder: {
                         Circle().fill(Color.blue.opacity(0.2))
@@ -272,9 +296,11 @@ struct ChatDetailView: View {
         .onAppear {
             guard !conversationId.isEmpty else { return }
             chatManager.startListeningToMessages(conversationId: conversationId)
+            Task { await chatManager.markConversationAsRead(conversationId: conversationId) }
         }
         .onDisappear {
             chatManager.stopListeningToMessages()
+            Task { await chatManager.markConversationAsRead(conversationId: conversationId) }
         }
     }
 
@@ -303,17 +329,36 @@ struct MessageBubbleView: View {
             if isFromCurrentUser { Spacer(minLength: 60) }
 
             VStack(alignment: isFromCurrentUser ? .trailing : .leading, spacing: 3) {
-                Text(message.content)
-                    .font(.body)
-                    .foregroundColor(isFromCurrentUser ? .white : .primary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 18)
-                            .fill(isFromCurrentUser
-                                  ? AnyShapeStyle(LinearGradient(colors: [.blue, .purple], startPoint: .leading, endPoint: .trailing))
-                                  : AnyShapeStyle(Color(UIColor.systemGray5)))
-                    )
+                if message.type == .image, let url = URL(string: message.content) {
+                    CachedAsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success(let img):
+                            img.resizable().scaledToFill()
+                        case .failure:
+                            Image(systemName: "photo")
+                                .font(.largeTitle)
+                                .foregroundColor(.gray)
+                                .frame(width: 220, height: 220)
+                        default:
+                            ProgressView()
+                                .frame(width: 220, height: 220)
+                        }
+                    }
+                    .frame(maxWidth: 240, maxHeight: 320)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                } else {
+                    Text(message.content)
+                        .font(.body)
+                        .foregroundColor(isFromCurrentUser ? .white : .primary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 18)
+                                .fill(isFromCurrentUser
+                                      ? AnyShapeStyle(LinearGradient(colors: [.blue, .purple], startPoint: .leading, endPoint: .trailing))
+                                      : AnyShapeStyle(Color(UIColor.systemGray5)))
+                        )
+                }
 
                 Text(message.timestamp, style: .time)
                     .font(.caption2)
@@ -330,12 +375,37 @@ struct MessageBubbleView: View {
 struct MessageInputBar: View {
     @Binding var messageText: String
     let onSend: () -> Void
+    var onPickImage: ((UIImage) -> Void)? = nil
     @FocusState private var isFocused: Bool
+    @State private var photoItem: PhotosPickerItem? = nil
+    @State private var isUploadingImage = false
 
     var isEmpty: Bool { messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         HStack(spacing: 10) {
+            if let onPickImage = onPickImage {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Image(systemName: isUploadingImage ? "circle.dotted" : "photo.fill")
+                        .font(.system(size: 24))
+                        .foregroundColor(isUploadingImage ? .secondary : .blue)
+                }
+                .disabled(isUploadingImage)
+                .onChange(of: photoItem) { item in
+                    Task {
+                        guard let item = item,
+                              let data = try? await item.loadTransferable(type: Data.self),
+                              let img = UIImage(data: data) else { return }
+                        await MainActor.run { isUploadingImage = true }
+                        onPickImage(img)
+                        await MainActor.run {
+                            photoItem = nil
+                            isUploadingImage = false
+                        }
+                    }
+                }
+            }
+
             TextField("Escribe un mensaje...", text: $messageText, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(.horizontal, 14)
@@ -473,7 +543,7 @@ struct UserAvatarView: View {
     var body: some View {
         Group {
             if let urlStr = photoURL, !urlStr.isEmpty, let url = URL(string: urlStr) {
-                AsyncImage(url: url) { image in
+                CachedAsyncImage(url: url) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
                     initialsView
@@ -508,7 +578,7 @@ struct UserAvatarView: View {
 
     private var avatarColor: Color {
         let colors: [Color] = [.blue, .purple, .teal, .orange, .pink, .green, .indigo]
-        let index = abs(name.hashValue) % colors.count
+        let index = ((name.hashValue % colors.count) + colors.count) % colors.count
         return colors[index]
     }
 }

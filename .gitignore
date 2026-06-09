@@ -21,3 +21,13 @@ build_fast.log
 build_output.log
 build_groups*.log
 build_feedback*.log
+
+# macOS
+.DS_Store
+
+# Claude / herramientas locales
+.claude/
+
+# Firebase Functions deps
+functions/node_modules/
+functions/package-lock*.json

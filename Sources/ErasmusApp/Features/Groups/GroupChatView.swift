@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct GroupChatView: View {
     let group: SocialGroup
@@ -29,18 +30,30 @@ struct GroupChatView: View {
                                         .padding(.leading, 12)
                                 }
                                 
-                                Text(message.content)
-                                    .font(.body)
-                                    .foregroundColor(isFromCurrentUser ? .white : .primary)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 10)
-                                    .background(
+                                if message.type == .image, let url = URL(string: message.content) {
+                                    CachedAsyncImage(url: url) { img in
+                                        img.resizable().scaledToFill()
+                                    } placeholder: {
                                         RoundedRectangle(cornerRadius: 18)
-                                            .fill(isFromCurrentUser ? 
-                                                AnyShapeStyle(LinearGradient(colors: [.blue, .purple], startPoint: .leading, endPoint: .trailing)) :
-                                                AnyShapeStyle(Color.gray.opacity(0.15))
-                                            )
-                                    )
+                                            .fill(Color.gray.opacity(0.15))
+                                            .overlay(ProgressView())
+                                    }
+                                    .frame(maxWidth: 220, maxHeight: 300)
+                                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                                } else {
+                                    Text(message.content)
+                                        .font(.body)
+                                        .foregroundColor(isFromCurrentUser ? .white : .primary)
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 10)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 18)
+                                                .fill(isFromCurrentUser ?
+                                                    AnyShapeStyle(LinearGradient(colors: [.blue, .purple], startPoint: .leading, endPoint: .trailing)) :
+                                                    AnyShapeStyle(Color.gray.opacity(0.15))
+                                                )
+                                        )
+                                }
                                 
                                 Text(message.timestamp, style: .time)
                                     .font(.caption2)
@@ -63,12 +76,21 @@ struct GroupChatView: View {
                     Task { await groupManager.fetchMembers() }
                 }
             }
+            .onDisappear {
+                chatManager.stopListeningToMessages()
+            }
             
             // Message input (Reused from ChatView if public or replicated)
-            GroupMessageInputView(messageText: $newMessageText, onSend: sendMessage)
+            GroupMessageInputView(
+                messageText: $newMessageText,
+                onSend: sendMessage,
+                onPickImage: { image in
+                    Task { await chatManager.sendGroupImageMessage(groupId: group.id, image: image) }
+                }
+            )
         }
     }
-    
+
     private func sendMessage() {
         let text = newMessageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -83,28 +105,43 @@ struct GroupChatView: View {
 struct GroupMessageInputView: View {
     @Binding var messageText: String
     let onSend: () -> Void
-    
+    var onPickImage: ((UIImage) -> Void)? = nil
+
+    @State private var photoItem: PhotosPickerItem? = nil
+    @State private var isUploadingImage = false
+
     var body: some View {
         HStack(spacing: 12) {
             HStack {
                 TextField("Mensaje al grupo...", text: $messageText, axis: .vertical)
                     .lineLimit(1...4)
-                
-                Button(action: {}) {
-                    Image(systemName: "camera")
-                    .foregroundColor(.blue)
-                }
-                
-                Button(action: {}) {
-                    Image(systemName: "photo")
-                    .foregroundColor(.blue)
+
+                if onPickImage != nil {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Image(systemName: isUploadingImage ? "circle.dotted" : "photo")
+                            .foregroundColor(isUploadingImage ? .secondary : .blue)
+                    }
+                    .disabled(isUploadingImage)
+                    .onChange(of: photoItem) { item in
+                        Task {
+                            guard let item = item,
+                                  let data = try? await item.loadTransferable(type: Data.self),
+                                  let img = UIImage(data: data) else { return }
+                            await MainActor.run { isUploadingImage = true }
+                            onPickImage?(img)
+                            await MainActor.run {
+                                photoItem = nil
+                                isUploadingImage = false
+                            }
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(Color.gray.opacity(0.15))
             .cornerRadius(20)
-            
+
             Button(action: onSend) {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.title2)

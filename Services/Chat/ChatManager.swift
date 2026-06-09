@@ -1,6 +1,10 @@
 import Foundation
 import FirebaseFirestore
 import FirebaseAuth
+import FirebaseStorage
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor
 class ChatManager: ObservableObject {
@@ -231,6 +235,96 @@ class ChatManager: ObservableObject {
         } catch {
             print("Error sending message: \(error.localizedDescription)")
             return false
+        }
+    }
+
+    #if canImport(UIKit)
+    /// Sube una imagen a Storage y envía un mensaje de tipo imagen en la conversación.
+    @discardableResult
+    func sendImageMessage(conversationId: String, image: UIImage) async -> Bool {
+        guard let currentUserId = Auth.auth().currentUser?.uid,
+              !conversationId.isEmpty,
+              let data = image.jpegData(compressionQuality: 0.6) else { return false }
+
+        let fileName = "\(UUID().uuidString).jpg"
+        let ref = Storage.storage().reference()
+            .child("chat/\(conversationId)/\(currentUserId)/\(fileName)")
+        let metadata = StorageMetadata()
+        metadata.contentType = "image/jpeg"
+
+        do {
+            _ = try await ref.putDataAsync(data, metadata: metadata)
+            let url = try await ref.downloadURL().absoluteString
+
+            let messageData: [String: Any] = [
+                "senderId": currentUserId,
+                "content": url,
+                "timestamp": FieldValue.serverTimestamp(),
+                "type": "image"
+            ]
+            try await db.collection("conversations")
+                .document(conversationId)
+                .collection("messages")
+                .addDocument(data: messageData)
+
+            try await db.collection("conversations").document(conversationId).updateData([
+                "lastMessage": "📷 Foto",
+                "lastMessageTime": FieldValue.serverTimestamp()
+            ])
+            return true
+        } catch {
+            print("Error sending image message: \(error.localizedDescription)")
+            return false
+        }
+    }
+    #endif
+
+    #if canImport(UIKit)
+    /// Sube una imagen y la envía como mensaje en el chat de un grupo.
+    @discardableResult
+    func sendGroupImageMessage(groupId: String, image: UIImage) async -> Bool {
+        guard let currentUserId = Auth.auth().currentUser?.uid,
+              !groupId.isEmpty,
+              let data = image.jpegData(compressionQuality: 0.6) else { return false }
+
+        let fileName = "\(UUID().uuidString).jpg"
+        let ref = Storage.storage().reference()
+            .child("chat/\(groupId)/\(currentUserId)/\(fileName)")
+        let metadata = StorageMetadata()
+        metadata.contentType = "image/jpeg"
+
+        do {
+            _ = try await ref.putDataAsync(data, metadata: metadata)
+            let url = try await ref.downloadURL().absoluteString
+            let messageData: [String: Any] = [
+                "senderId": currentUserId,
+                "content": url,
+                "timestamp": FieldValue.serverTimestamp(),
+                "type": "image"
+            ]
+            try await db.collection("groups")
+                .document(groupId)
+                .collection("messages")
+                .addDocument(data: messageData)
+            return true
+        } catch {
+            print("Error sending group image message: \(error.localizedDescription)")
+            return false
+        }
+    }
+    #endif
+
+    /// Marca la conversación como leída para el usuario actual.
+    func markConversationAsRead(conversationId: String) async {
+        guard let currentUserId = Auth.auth().currentUser?.uid,
+              !conversationId.isEmpty else { return }
+        do {
+            try await db.collection("conversations").document(conversationId).updateData([
+                "lastReadAt.\(currentUserId)": FieldValue.serverTimestamp(),
+                "unreadCount": 0
+            ])
+        } catch {
+            print("Error marking conversation as read: \(error.localizedDescription)")
         }
     }
 

@@ -45,11 +45,6 @@ class EventManager: ObservableObject {
                 )
             }
 
-            // Fallback to sample data when Firebase is empty
-            if fetched.isEmpty {
-                fetched = sampleEvents(for: destination)
-            }
-
             // Category filter
             if let category = category, category != "Todos" {
                 fetched = fetched.filter { $0.category == category }
@@ -66,7 +61,7 @@ class EventManager: ObservableObject {
             isLoading = false
         } catch {
             print("Error fetching events: \(error)")
-            events = sampleEvents(for: destination)
+            events = []
             isLoading = false
         }
     }
@@ -92,29 +87,5 @@ class EventManager: ObservableObject {
 
         try await db.collection("events").addDocument(data: data)
         await fetchEvents(destination: city)
-    }
-
-    // MARK: - Sample Events (shown when Firebase collection is empty)
-    private func sampleEvents(for destination: String?) -> [Evento] {
-        let city = destination ?? "Salamanca"
-        return [
-            Evento(title: "Candyland Party", location: "BCM - \(city)", date: "15 Sept",
-                   imageName: "music.note", participants: nil, category: "Discotecas",
-                   city: city, isVerifiedBusiness: true, isPromoted: true,
-                   eventDescription: "La fiesta más grande del Erasmus"),
-            Evento(title: "Beerpong Erasmus", location: city, date: "Dom 21 Jul",
-                   imageName: "party.popper", participants: 17, category: "Eventos",
-                   city: city, isVerifiedBusiness: false, isPromoted: false),
-            Evento(title: "Free Tour Erasmus", location: city, date: "Mañana 10:00",
-                   imageName: "figure.walk", participants: 20, category: "Otros",
-                   city: city, isVerifiedBusiness: true, isPromoted: false,
-                   eventDescription: "Descubre la ciudad con otros erasmus"),
-            Evento(title: "Noche de Karaoke", location: "Camelot - \(city)", date: "16 Sept",
-                   imageName: "mic.fill", participants: 12, category: "Eventos",
-                   city: city, isVerifiedBusiness: false, isPromoted: false),
-            Evento(title: "Excursión Fin de Semana", location: city, date: "20 Sept",
-                   imageName: "mountain.2.fill", participants: 25, category: "Viajes",
-                   city: city, isVerifiedBusiness: false, isPromoted: false)
-        ]
     }
 }

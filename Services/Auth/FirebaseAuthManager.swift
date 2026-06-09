@@ -3,6 +3,7 @@ import SwiftUI
 import FirebaseAuth
 import FirebaseFirestore
 import FirebaseCore
+import FirebaseMessaging
 import GoogleSignIn
 
 // MARK: - Firebase Authentication Manager
@@ -12,20 +13,23 @@ class FirebaseAuthManager: ObservableObject {
     @Published var isAuthenticated = false
     @Published var isLoading = false
     @Published var authError: AuthError?
-    
+    @Published var isEmailVerified = false
+
     private let db = Firestore.firestore()
-    
+
     init() {
         // Listen to Auth state changes
         Auth.auth().addStateDidChangeListener { [weak self] _, user in
             guard let self = self else { return }
             if let user = user {
+                self.isEmailVerified = user.isEmailVerified
                 Task {
                     await self.fetchUserProfile(uid: user.uid)
                 }
             } else {
                 self.currentUser = nil
                 self.isAuthenticated = false
+                self.isEmailVerified = false
                 GroupManager.shared.reset()
             }
         }
@@ -142,6 +146,69 @@ class FirebaseAuthManager: ObservableObject {
         }
     }
     
+    // MARK: - Complete Onboarding (cuenta social ya autenticada)
+    /// Para usuarios que ya tienen sesión (Google/Apple) y solo necesitan
+    /// rellenar/actualizar su perfil al terminar el onboarding.
+    func completeOnboarding(
+        displayName: String,
+        username: String,
+        university: String,
+        career: String,
+        erasmusStatus: String,
+        destination: String,
+        languages: [LanguageLevel],
+        interests: [String],
+        groupCode: String?,
+        groupType: String?,
+        permissions: UserPermissions
+    ) async throws {
+        guard let firebaseUser = Auth.auth().currentUser else {
+            throw AuthError.unknownError("No hay sesión activa")
+        }
+        isLoading = true
+        authError = nil
+
+        do {
+            let user = UserProfile(
+                id: firebaseUser.uid,
+                email: firebaseUser.email ?? currentUser?.email ?? "",
+                displayName: displayName,
+                username: username,
+                createdAt: currentUser?.createdAt ?? Date(),
+                lastLogin: Date(),
+                interests: interests,
+                destination: destination,
+                photoURL: currentUser?.photoURL ?? firebaseUser.photoURL?.absoluteString ?? "",
+                onboardingCompleted: true,
+                university: university,
+                career: career,
+                erasmusStatus: erasmusStatus,
+                languages: languages,
+                groupCode: groupCode,
+                groupType: groupType,
+                permissions: permissions
+            )
+
+            try await saveUserProfile(user)
+            self.currentUser = user
+            self.isAuthenticated = true
+
+            // Handle Group Logic
+            if let type = groupType, let code = groupCode, !code.isEmpty {
+                if type == "crear" {
+                    _ = await GroupManager.shared.createGroup(name: "Mi Grupo Erasmus", code: code)
+                } else if type == "unirse" {
+                    _ = await GroupManager.shared.joinGroup(code: code)
+                }
+            }
+
+            isLoading = false
+        } catch {
+            isLoading = false
+            throw mapFirebaseError(error)
+        }
+    }
+
     // MARK: - Sign Out
     func signOut() throws {
         do {
@@ -226,6 +293,43 @@ class FirebaseAuthManager: ObservableObject {
         }
     }
     
+    // MARK: - Push token
+    /// Recupera el token FCM actual y lo guarda en el perfil del usuario autenticado.
+    func saveFCMToken() {
+        Messaging.messaging().token { [weak self] token, error in
+            guard let self = self,
+                  let token = token,
+                  let uid = Auth.auth().currentUser?.uid else { return }
+            self.db.collection("users").document(uid).updateData(["fcmToken": token])
+        }
+    }
+
+    // MARK: - Email Verification
+    /// Reenvía el correo de verificación al usuario actual.
+    func sendEmailVerification() async throws {
+        guard let firebaseUser = Auth.auth().currentUser else { return }
+        do {
+            try await firebaseUser.sendEmailVerification()
+        } catch {
+            throw mapFirebaseError(error)
+        }
+    }
+
+    /// Recarga el estado del usuario desde Firebase y devuelve si el email ya está verificado.
+    @discardableResult
+    func refreshEmailVerification() async -> Bool {
+        guard let firebaseUser = Auth.auth().currentUser else { return false }
+        do {
+            try await firebaseUser.reload()
+            let verified = Auth.auth().currentUser?.isEmailVerified ?? false
+            self.isEmailVerified = verified
+            return verified
+        } catch {
+            print("Error refreshing email verification: \(error)")
+            return self.isEmailVerified
+        }
+    }
+
     // MARK: - Firestore Operations
     private func saveUserProfile(_ user: UserProfile) async throws {
         let data = try Firestore.Encoder().encode(user)
@@ -238,6 +342,9 @@ class FirebaseAuthManager: ObservableObject {
             if document.exists {
                 self.currentUser = try document.data(as: UserProfile.self)
                 self.isAuthenticated = true
+                // Guarda el token FCM ahora que sabemos el uid (el token suele llegar
+                // antes del login, así que aquí garantizamos que queda asociado al usuario).
+                saveFCMToken()
             } else {
                 // User exists in Auth but not in Firestore (rare edge case)
                 self.isAuthenticated = false

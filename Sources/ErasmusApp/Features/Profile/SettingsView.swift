@@ -20,6 +20,8 @@ struct SettingsView: View {
     @State private var privateAccount = false
     @State private var showOnlineStatus = true
     @State private var notificationsEnabled = true
+    @State private var messageNotifsEnabled = true
+    @State private var eventNotifsEnabled = true
 
     var body: some View {
         NavigationView {
@@ -32,8 +34,8 @@ struct SettingsView: View {
                     SettingsRowView(icon: "key.fill", title: "Cambiar contraseña", iconColor: .blue) {
                         showPasswordResetAlert = true
                     }
-                    SettingsRowView(icon: "envelope.fill", title: "Cambiar email", iconColor: .blue) {
-                        showEmailChangeAlert = true
+                    NavigationLink(destination: EmailChangeView().environmentObject(authManager)) {
+                        settingsRow(icon: "envelope.fill", title: "Cambiar email", color: .blue)
                     }
                 }
 
@@ -57,7 +59,17 @@ struct SettingsView: View {
                     .onChange(of: showOnlineStatus) { value in
                         Task { try? await authManager.updateUserProfile(data: ["permissions.showOnlineStatus": value]) }
                     }
-                    SettingsRowView(icon: "eye.slash.fill", title: "Usuarios bloqueados", iconColor: .red) {}
+                    NavigationLink(destination: BlockedUsersView()) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "eye.slash.fill")
+                                .foregroundColor(.red)
+                                .frame(width: 24)
+                                .font(.system(size: 18))
+                            Text("Usuarios bloqueados")
+                                .foregroundColor(.primary)
+                            Spacer()
+                        }
+                    }
                 }
 
                 // Section 3: Notifications
@@ -72,24 +84,40 @@ struct SettingsView: View {
                         Task { try? await authManager.updateUserProfile(data: ["permissions.allowNotifications": value]) }
                     }
                     if notificationsEnabled {
-                        SettingsRowView(icon: "message.fill", title: "Notificaciones de mensajes", iconColor: .orange) {}
-                        SettingsRowView(icon: "calendar.badge.clock", title: "Notificaciones de eventos", iconColor: .orange) {}
+                        Toggle(isOn: $messageNotifsEnabled) {
+                            HStack {
+                                Image(systemName: "message.fill").foregroundColor(.orange)
+                                Text("Notificaciones de mensajes")
+                            }
+                        }
+                        .onChange(of: messageNotifsEnabled) { value in
+                            Task { try? await authManager.updateUserProfile(data: ["permissions.allowMessageNotifications": value]) }
+                        }
+                        Toggle(isOn: $eventNotifsEnabled) {
+                            HStack {
+                                Image(systemName: "calendar.badge.clock").foregroundColor(.orange)
+                                Text("Notificaciones de eventos")
+                            }
+                        }
+                        .onChange(of: eventNotifsEnabled) { value in
+                            Task { try? await authManager.updateUserProfile(data: ["permissions.allowEventNotifications": value]) }
+                        }
                     }
                 }
                 
                 // Section 4: Support
                 Section(header: Text("Soporte e Información").font(.subheadline).foregroundColor(.gray)) {
-                    SettingsRowView(icon: "questionmark.circle.fill", title: "Centro de ayuda", iconColor: .purple) {
-                        showMaintenanceAlert = true
+                    NavigationLink(destination: HelpCenterView()) {
+                        settingsRow(icon: "questionmark.circle.fill", title: "Centro de ayuda", color: .purple)
                     }
-                    SettingsRowView(icon: "exclamationmark.bubble.fill", title: "Reportar un problema", iconColor: .purple) {
-                        showMaintenanceAlert = true
+                    NavigationLink(destination: BugReportView()) {
+                        settingsRow(icon: "exclamationmark.bubble.fill", title: "Reportar un problema", color: .purple)
                     }
-                    SettingsRowView(icon: "doc.text.fill", title: "Términos y condiciones", iconColor: .purple) {
-                        showMaintenanceAlert = true
+                    NavigationLink(destination: TermsView()) {
+                        settingsRow(icon: "doc.text.fill", title: "Términos y condiciones", color: .purple)
                     }
-                    SettingsRowView(icon: "hand.raised.circle.fill", title: "Política de privacidad", iconColor: .purple) {
-                        showMaintenanceAlert = true
+                    NavigationLink(destination: PrivacyPolicyView()) {
+                        settingsRow(icon: "hand.raised.circle.fill", title: "Política de privacidad", color: .purple)
                     }
                 }
                 
@@ -111,19 +139,13 @@ struct SettingsView: View {
                         .foregroundColor(.red)
                     }
                     
-                    if isProcessing {
+                    NavigationLink(destination: DeleteAccountView().environmentObject(authManager)) {
                         HStack {
+                            Image(systemName: "trash.fill")
+                                .foregroundColor(.red)
+                            Text("Eliminar cuenta definitivamente")
+                                .foregroundColor(.red)
                             Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
-                    } else {
-                        Button(action: { showDeleteAccountAlert = true }) {
-                            HStack {
-                                Image(systemName: "trash.fill")
-                                Text("Eliminar cuenta definitivamente")
-                            }
-                            .foregroundColor(.red)
                         }
                     }
                 }
@@ -144,14 +166,7 @@ struct SettingsView: View {
         } message: {
             Text("¿Estás seguro de que quieres cerrar tu sesión actual?")
         }
-        .alert("Eliminar Cuenta", isPresented: $showDeleteAccountAlert) {
-            Button("Cancelar", role: .cancel) { }
-            Button("Eliminar", role: .destructive) {
-                performDeleteAccount()
-            }
-        } message: {
-            Text("Esta acción es irreversible. Se eliminarán todos tus mensajes, posts y fotos permanentemente.")
-        }
+        // Antiguo alert eliminado — ahora se usa DeleteAccountView (flujo completo con reauth + CF).
         .alert("Pausar Cuenta", isPresented: $showPauseAccountAlert) {
             Button("Cancelar", role: .cancel) { }
             Button("Pausar", role: .destructive) {
@@ -190,11 +205,26 @@ struct SettingsView: View {
         }
     }
 
+    /// Fila visual para usar dentro de un NavigationLink (sin botón propio)
+    private func settingsRow(icon: String, title: String, color: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .foregroundColor(color)
+                .frame(width: 24)
+                .font(.system(size: 18))
+            Text(title)
+                .foregroundColor(.primary)
+            Spacer()
+        }
+    }
+
     private func loadSettings() {
         guard let permissions = authManager.currentUser?.permissions else { return }
         privateAccount = permissions.isPrivateAccount
         showOnlineStatus = permissions.showOnlineStatus
         notificationsEnabled = permissions.allowNotifications
+        messageNotifsEnabled = permissions.allowMessageNotifications ?? true
+        eventNotifsEnabled = permissions.allowEventNotifications ?? true
     }
     
     private func sendPasswordReset() {

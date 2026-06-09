@@ -127,6 +127,19 @@ class PostManager: ObservableObject {
         }
     }
 
+    // MARK: - Fetch Single Post
+    /// Carga un único post por su ID de documento. Devuelve nil si no existe.
+    func fetchPost(id: String) async -> ErasmusPost? {
+        do {
+            let doc = try await db.collection("posts").document(id).getDocument()
+            guard doc.exists else { return nil }
+            return try doc.data(as: ErasmusPost.self)
+        } catch {
+            print("Error fetching post \(id): \(error)")
+            return nil
+        }
+    }
+
     // MARK: - Fetch Posts by User
 
     /// Fetches all posts authored by a specific user, most-recent first.
@@ -209,7 +222,9 @@ class PostManager: ObservableObject {
                     userPhotoURL: data["userPhotoURL"] as? String,
                     content: data["content"] as? String ?? "",
                     createdAt: (data["createdAt"] as? Timestamp)?.dateValue() ?? Date(),
-                    likes: data["likes"] as? Int ?? 0
+                    likes: data["likes"] as? Int ?? 0,
+                    likedBy: data["likedBy"] as? [String] ?? [],
+                    parentId: data["parentId"] as? String
                 )
             }
         } catch {
@@ -221,19 +236,49 @@ class PostManager: ObservableObject {
     /// Adds a comment to a post in Firestore
     func addComment(postId: String, comment: PostComment) async {
         let ref = db.collection("posts").document(postId).collection("comments").document(comment.id)
-        let data: [String: Any] = [
+        var data: [String: Any] = [
             "postId": comment.postId,
             "userId": comment.userId,
             "userName": comment.userName,
             "userPhotoURL": comment.userPhotoURL as Any,
             "content": comment.content,
             "createdAt": Timestamp(date: comment.createdAt),
-            "likes": comment.likes
+            "likes": comment.likes,
+            "likedBy": comment.likedBy
         ]
+        if let parentId = comment.parentId {
+            data["parentId"] = parentId
+        }
         do {
             try await ref.setData(data)
         } catch {
             print("Error adding comment: \(error)")
+        }
+    }
+
+    /// Da/quita like a un comentario. Devuelve el nuevo estado (liked) y el contador.
+    @discardableResult
+    func toggleCommentLike(postId: String, commentId: String, userId: String, isLiked: Bool) async -> (Bool, Int) {
+        let ref = db.collection("posts").document(postId).collection("comments").document(commentId)
+        do {
+            if isLiked {
+                try await ref.updateData([
+                    "likedBy": FieldValue.arrayRemove([userId]),
+                    "likes": FieldValue.increment(Int64(-1))
+                ])
+            } else {
+                try await ref.updateData([
+                    "likedBy": FieldValue.arrayUnion([userId]),
+                    "likes": FieldValue.increment(Int64(1))
+                ])
+            }
+            // Releer el contador real
+            let snap = try await ref.getDocument()
+            let likes = snap.data()?["likes"] as? Int ?? 0
+            return (!isLiked, max(0, likes))
+        } catch {
+            print("Error toggling comment like: \(error)")
+            return (isLiked, 0)
         }
     }
 }

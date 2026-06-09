@@ -1,0 +1,66 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ---------- helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+    function maxSize(mb) {
+      return request.resource.size < mb * 1024 * 1024;
+    }
+
+    // Profile images: el filename empieza por el uid (formato {uid}.jpg)
+    match /profile_images/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && fileName.matches(request.auth.uid + '\\.jpg')
+        && isImage()
+        && maxSize(5);
+    }
+
+    // Posts: el path es posts/{filename} — el filename es UUID generado por la app.
+    // Cualquier autenticado puede subir su propia imagen de post.
+    // TODO futuro: migrar a posts/{userId}/{filename} para verificar autoría.
+    match /posts/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isImage() && maxSize(10);
+    }
+
+    // Events: el path incluye el uid del subidor → fácil de verificar
+    match /events/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && isImage()
+        && maxSize(10);
+    }
+
+    // Chat attachments (futuro): chat/{conversationId}/{userId}/{file}
+    match /chat/{conversationId}/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && isImage()
+        && maxSize(10);
+    }
+
+    // Fotos de pisos: housing/{userId}/{file} — solo el dueño sube
+    match /housing/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && isImage()
+        && maxSize(10);
+    }
+
+    // Cualquier otra ruta: denegado por defecto
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

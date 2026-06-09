@@ -42,8 +42,7 @@ class GroupManager: ObservableObject {
                     try await db.collection("groups").document(doc.documentID).updateData([
                         "memberIds": FieldValue.arrayUnion([currentUserId])
                     ])
-                    let mutableIds = group.memberIds + [currentUserId]
-                    group = SocialGroup(id: group.id, name: group.name, description: group.description, city: group.city, inviteCode: group.inviteCode, imageUrl: group.imageUrl, memberIds: mutableIds)
+                    group.memberIds.append(currentUserId)
                 }
                 
                 // Update local currentUser Profile as well to link them to the group
@@ -222,6 +221,7 @@ class GroupManager: ObservableObject {
             description: "Grupo \(groupType.rawValue)",
             city: destination,
             inviteCode: code,
+            ownerId: currentUserId,
             memberIds: [currentUserId],
             memberRoles: [currentUserId: GroupRole.admin.rawValue],
             groupType: groupType

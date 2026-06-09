@@ -52,7 +52,12 @@ struct PostCardView: View {
                 Spacer()
 
                 // Bookmark (Save) Button
-                Button(action: { Task { await favoritesManager.togglePost(post) } }) {
+                Button(action: {
+                    #if os(iOS)
+                    HapticManager.shared.save()
+                    #endif
+                    Task { await favoritesManager.togglePost(post) }
+                }) {
                     Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
                         .foregroundColor(isSaved ? .blue : .secondary)
                         .font(.system(size: 16))
@@ -63,7 +68,7 @@ struct PostCardView: View {
                 Button(action: {
                     guard let userId = authManager.currentUser?.id else { return }
                     #if os(iOS)
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    HapticManager.shared.like()
                     #endif
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
                         isLiked.toggle()
@@ -133,12 +138,48 @@ struct PostCardView: View {
                         .cornerRadius(8)
                 }
             }
+
+            // Housing badges
+            if post.type == .housing {
+                HStack(spacing: 8) {
+                    if let rooms = post.rooms {
+                        Label("\(rooms) hab.", systemImage: "bed.double.fill")
+                            .font(.caption).fontWeight(.semibold)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(Color.orange.opacity(0.12))
+                            .foregroundColor(.orange)
+                            .clipShape(Capsule())
+                    }
+                    if let price = post.price {
+                        Label(String(format: "%.0f€/mes", price), systemImage: "eurosign")
+                            .font(.caption).fontWeight(.semibold)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(Color.green.opacity(0.12))
+                            .foregroundColor(.green)
+                            .clipShape(Capsule())
+                    }
+                    if post.expensesIncluded == true {
+                        Label("Gastos incl.", systemImage: "bolt.fill")
+                            .font(.caption).fontWeight(.semibold)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(Color.yellow.opacity(0.15))
+                            .foregroundColor(.yellow)
+                            .clipShape(Capsule())
+                    }
+                }
+                if let addr = post.address, !addr.isEmpty {
+                    Label(addr, systemImage: "mappin.and.ellipse")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+            }
             
             // Image
             #if canImport(UIKit)
             if let imageName = post.imageName {
                 if imageName.starts(with: "http"), let url = URL(string: imageName) {
-                    AsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         switch phase {
                         case .empty:
                             ProgressView()
@@ -276,7 +317,12 @@ struct PostCardView: View {
         .cornerRadius(16)
         .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 2)
         .contextMenu {
-            Button(action: { Task { await favoritesManager.togglePost(post) } }) {
+            Button(action: {
+                #if os(iOS)
+                HapticManager.shared.save()
+                #endif
+                Task { await favoritesManager.togglePost(post) }
+            }) {
                 Label(isSaved ? "Quitar de guardados" : "Guardar", systemImage: isSaved ? "bookmark.slash" : "bookmark.fill")
             }
             Divider()

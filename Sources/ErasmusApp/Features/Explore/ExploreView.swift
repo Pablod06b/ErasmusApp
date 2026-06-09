@@ -1,5 +1,6 @@
 // ExploreView.swift
 import SwiftUI
+import PhotosUI
 
 // MARK: - Main Explore View
 struct ExploreView: View {
@@ -15,6 +16,11 @@ struct ExploreView: View {
     @State private var discoveredUsers: [UserProfile] = []
     @State private var isLoadingUsers = false
     @State private var showDestinationExplorer = false
+
+    @StateObject private var housingManager = HousingManager.shared
+    @State private var housingMaxPrice: Double? = nil
+    @State private var contactConversation: Conversation? = nil
+    @State private var showCreateHousing = false
 
     enum ExploreSection: String, CaseIterable {
         case cities = "Ciudades"
@@ -71,6 +77,18 @@ struct ExploreView: View {
             .navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $showDestinationExplorer) {
                 DestinationExplorerView()
+            }
+            .sheet(item: $contactConversation) { conv in
+                NavigationStack {
+                    ChatDetailView(conversation: conv)
+                        .environmentObject(authManager)
+                }
+            }
+            .sheet(isPresented: $showCreateHousing) {
+                CreateHousingView(defaultCity: housingCity) {
+                    Task { await loadHousing() }
+                }
+                .environmentObject(authManager)
             }
             .task {
                 await loadUsers()
@@ -181,7 +199,7 @@ struct ExploreView: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                 ForEach(filtered) { city in
-                    NavigationLink(destination: CityDetailView(city: city)) {
+                    NavigationLink(destination: CityGuideView(city: city)) {
                         CityCardView(city: city)
                     }
                     .buttonStyle(PlainButtonStyle())
@@ -259,10 +277,18 @@ struct ExploreView: View {
 
             SectionHeaderExplore(title: "Eventos destacados", icon: "sparkles", color: .purple)
 
-            // Sample events for demo
-            LazyVStack(spacing: 14) {
-                ForEach(sampleEventsForExplore) { event in
-                    EventCardView(evento: event)
+            // Real events from Firestore
+            if EventManager.shared.events.isEmpty {
+                exploreEmptyState(
+                    icon: "calendar.badge.exclamationmark",
+                    title: "Aún no hay eventos",
+                    message: "Sé el primero en crear un evento en tu ciudad."
+                )
+            } else {
+                LazyVStack(spacing: 14) {
+                    ForEach(EventManager.shared.events) { event in
+                        EventCardView(evento: event)
+                    }
                 }
             }
         }
@@ -270,20 +296,97 @@ struct ExploreView: View {
 
     // MARK: - Housing Section
 
+    private var housingCity: String {
+        selectedDestinationFilter.isEmpty ? (authManager.currentUser?.destination ?? "") : selectedDestinationFilter
+    }
+
     private var housingSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SectionHeaderExplore(title: "Pisos disponibles", icon: "house.fill", color: .green)
+            HStack {
+                SectionHeaderExplore(title: "Pisos disponibles", icon: "house.fill", color: .green)
+                Spacer()
+                Button {
+                    showCreateHousing = true
+                } label: {
+                    Label("Publicar", systemImage: "plus.circle.fill")
+                        .font(.subheadline).fontWeight(.semibold)
+                        .foregroundColor(.green)
+                }
+            }
 
-            Text("Encuentra piso para tu Erasmus")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+            // Filtro de precio máximo
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    FilterChip(label: "Cualquier precio", isSelected: housingMaxPrice == nil) {
+                        housingMaxPrice = nil
+                        Task { await loadHousing() }
+                    }
+                    ForEach([300.0, 400.0, 500.0, 700.0], id: \.self) { price in
+                        FilterChip(label: "≤ \(Int(price))€", isSelected: housingMaxPrice == price) {
+                            housingMaxPrice = price
+                            Task { await loadHousing() }
+                        }
+                    }
+                }
+            }
 
-            LazyVStack(spacing: 14) {
-                ForEach(sampleHousingListings) { listing in
-                    HousingCardView(listing: listing)
+            if housingManager.isLoading {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 30)
+            } else if housingManager.listings.isEmpty {
+                exploreEmptyState(
+                    icon: "house",
+                    title: "Sin pisos todavía",
+                    message: "Aún no hay pisos publicados\(housingCity.isEmpty ? "" : " en \(housingCity)"). ¡Sé el primero pulsando «Publicar»!"
+                )
+            } else {
+                LazyVStack(spacing: 14) {
+                    ForEach(housingManager.listings) { listing in
+                        HousingCardView(listing: listing, onContact: { contactOwner(of: listing) })
+                    }
                 }
             }
         }
+        .task(id: housingCity) { await loadHousing() }
+    }
+
+    private func loadHousing() async {
+        await housingManager.fetchListings(
+            city: housingCity.isEmpty ? nil : housingCity,
+            maxPrice: housingMaxPrice
+        )
+    }
+
+    private func contactOwner(of listing: HousingListing) {
+        guard let myId = authManager.currentUser?.id, myId != listing.userId else { return }
+        Task {
+            guard let convId = await ChatManager.shared.getOrCreateConversation(with: listing.userId) else { return }
+            await MainActor.run {
+                contactConversation = Conversation(
+                    id: convId,
+                    participants: [myId, listing.userId],
+                    lastMessage: "",
+                    lastMessageTime: Date(),
+                    otherUser: ChatUser(id: listing.userId, name: listing.ownerName,
+                                        avatarUrl: listing.ownerPhotoURL, university: nil)
+                )
+            }
+        }
+    }
+
+    private func exploreEmptyState(icon: String, title: String, message: String) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 44))
+                .foregroundColor(.gray.opacity(0.5))
+            Text(title).font(.headline)
+            Text(message)
+                .font(.subheadline).foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+        .background(Color(UIColor.secondarySystemBackground))
+        .cornerRadius(14)
     }
 
     // MARK: - Data Loaders
@@ -305,46 +408,6 @@ struct ExploreView: View {
         isLoadingUsers = false
     }
 
-    // MARK: - Sample Data
-
-    var sampleEventsForExplore: [Evento] {
-        let all = EventManager.shared.events
-        if all.isEmpty {
-            return [
-                Evento(title: "Erasmus Welcome Party", location: "Club Fabric", date: "Viernes 20:00", imageName: "party", participants: 120, category: "Fiesta"),
-                Evento(title: "Free Walking Tour", location: "Centro histórico", date: "Sábado 10:00", imageName: "Roma", participants: 25, category: "Cultural"),
-                Evento(title: "Torneo Beer Pong Erasmus", location: "Hostel One", date: "Jueves 22:00", imageName: "beerpong", participants: 60, category: "Fiesta", price: 5.0)
-            ]
-        }
-        return all
-    }
-
-    var sampleHousingListings: [HousingListing] {
-        [
-            HousingListing(
-                userId: "u1", ownerName: "Carlos M.", ownerPhotoURL: nil,
-                city: "Roma", title: "Habitación en piso compartido – Trastevere",
-                description: "Piso de 4 hab cerca del Tiber. Cocina equipada, WiFi, ideal para Erasmus.",
-                price: 550, roomsAvailable: 1, totalRooms: 4,
-                amenities: ["WiFi", "Cocina", "Lavadora", "Balcón"],
-                photoURLs: [], address: "Trastevere, Roma",
-                availableFrom: Date(), contactInfo: "carlos@erasmus.com",
-                flatmateInterests: ["Fiesta", "Cultura"], flatmateSchedule: "Flexible",
-                createdAt: Date()
-            ),
-            HousingListing(
-                userId: "u2", ownerName: "Ana G.", ownerPhotoURL: nil,
-                city: "Salamanca", title: "Estudio en el centro histórico",
-                description: "Estudio completo para una persona, amueblado. 2 min andando a la Universidad.",
-                price: 420, roomsAvailable: 1, totalRooms: 1,
-                amenities: ["WiFi", "Todo incluido", "A/C"],
-                photoURLs: [], address: "Calle Mayor, Salamanca",
-                availableFrom: Date(), contactInfo: "ana@uni.es",
-                flatmateInterests: [], flatmateSchedule: "Normal",
-                createdAt: Date()
-            )
-        ]
-    }
 }
 
 // MARK: - City Card View
@@ -439,7 +502,7 @@ struct CityCardView: View {
             [.red, .orange],
             [.purple, .pink]
         ]
-        let index = abs(id.hashValue) % gradients.count
+        let index = ((id.hashValue % gradients.count) + gradients.count) % gradients.count
         return gradients[index]
     }
 }
@@ -581,7 +644,7 @@ struct UserDiscoveryCard: View {
             // Avatar
             Group {
                 if !user.photoURL.isEmpty, let url = URL(string: user.photoURL) {
-                    AsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let img): img.resizable().scaledToFill()
                         case .failure: initialsAvatar(user.displayName)
@@ -646,7 +709,7 @@ struct UserDiscoveryCard: View {
 @ViewBuilder
 private func initialsAvatar(_ name: String) -> some View {
     let initials = name.split(separator: " ").prefix(2).compactMap { $0.first }.map { String($0) }.joined()
-    let seed = abs(name.hashValue) % 6
+    let seed = ((name.hashValue % 6) + 6) % 6
     let colors: [Color] = [.blue, .purple, .teal, .orange, .pink, .indigo]
     ZStack {
         colors[seed].opacity(0.8)
@@ -660,19 +723,30 @@ private func initialsAvatar(_ name: String) -> some View {
 
 struct HousingCardView: View {
     let listing: HousingListing
+    var onContact: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                // Placeholder image
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(LinearGradient(colors: [.teal, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+                // Foto del piso (o placeholder)
+                if let first = listing.photoURLs.first, let url = URL(string: first) {
+                    CachedAsyncImage(url: url) { img in
+                        img.resizable().scaledToFill()
+                    } placeholder: {
+                        RoundedRectangle(cornerRadius: 10).fill(Color.gray.opacity(0.15))
+                    }
                     .frame(width: 80, height: 80)
-                    .overlay(
-                        Image(systemName: "house.fill")
-                            .font(.title)
-                            .foregroundColor(.white)
-                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                } else {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(LinearGradient(colors: [.teal, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 80, height: 80)
+                        .overlay(
+                            Image(systemName: "house.fill")
+                                .font(.title)
+                                .foregroundColor(.white)
+                        )
+                }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(listing.title)
@@ -721,7 +795,7 @@ struct HousingCardView: View {
                         .foregroundColor(.secondary)
                 }
                 Spacer()
-                Button(action: {}) {
+                Button(action: onContact) {
                     Text("Contactar")
                         .font(.caption)
                         .fontWeight(.semibold)
@@ -825,6 +899,160 @@ struct InfoRow: View {
                 .font(.subheadline)
                 .fontWeight(.medium)
                 .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+// MARK: - Create Housing Listing
+
+struct CreateHousingView: View {
+    let defaultCity: String
+    var onCreated: () -> Void = {}
+
+    @EnvironmentObject var authManager: FirebaseAuthManager
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var title = ""
+    @State private var address = ""
+    @State private var city = ""
+    @State private var price = ""
+    @State private var rooms = "1"
+    @State private var totalRooms = "1"
+    @State private var description = ""
+    @State private var amenitiesText = ""
+    @State private var contactInfo = ""
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var selectedImages: [UIImage] = []
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
+
+    private var isValid: Bool {
+        !title.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !city.trimmingCharacters(in: .whitespaces).isEmpty &&
+        (Double(price) ?? 0) > 0
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Información básica") {
+                    TextField("Título (ej. Habitación en piso compartido)", text: $title)
+                    TextField("Ciudad", text: $city)
+                    TextField("Dirección", text: $address)
+                    TextField("Precio €/mes", text: $price)
+                        .keyboardType(.numberPad)
+                }
+
+                Section("Habitaciones") {
+                    TextField("Habitaciones disponibles", text: $rooms)
+                        .keyboardType(.numberPad)
+                    TextField("Habitaciones totales", text: $totalRooms)
+                        .keyboardType(.numberPad)
+                }
+
+                Section("Detalles") {
+                    TextField("Descripción", text: $description, axis: .vertical)
+                        .lineLimit(3...6)
+                    TextField("Comodidades (separadas por comas)", text: $amenitiesText)
+                    TextField("Contacto (WhatsApp, email…)", text: $contactInfo)
+                }
+
+                Section("Fotos") {
+                    PhotosPicker(selection: $photoItems, maxSelectionCount: 5, matching: .images) {
+                        Label("Añadir fotos (\(selectedImages.count))", systemImage: "photo.on.rectangle")
+                    }
+                    if !selectedImages.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(Array(selectedImages.enumerated()), id: \.offset) { _, img in
+                                    Image(uiImage: img).resizable().scaledToFill()
+                                        .frame(width: 64, height: 64)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if let errorMessage = errorMessage {
+                    Text(errorMessage).foregroundColor(.red).font(.caption)
+                }
+            }
+            .navigationTitle("Publicar piso")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if isSubmitting {
+                        ProgressView()
+                    } else {
+                        Button("Publicar") { Task { await submit() } }
+                            .disabled(!isValid)
+                    }
+                }
+            }
+            .onAppear { if city.isEmpty { city = defaultCity } }
+            .onChange(of: photoItems) { items in
+                Task {
+                    var imgs: [UIImage] = []
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self),
+                           let img = UIImage(data: data) {
+                            imgs.append(img)
+                        }
+                    }
+                    await MainActor.run { selectedImages = imgs }
+                }
+            }
+        }
+    }
+
+    private func submit() async {
+        guard let user = authManager.currentUser else { return }
+        isSubmitting = true
+        errorMessage = nil
+
+        let listingId = UUID().uuidString
+        var photoURLs: [String] = []
+        if !selectedImages.isEmpty {
+            photoURLs = await HousingManager.shared.uploadImages(selectedImages, listingId: listingId)
+        }
+
+        let amenities = amenitiesText
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+
+        let listing = HousingListing(
+            id: listingId,
+            userId: user.id,
+            ownerName: user.displayName,
+            ownerPhotoURL: user.photoURL.isEmpty ? nil : user.photoURL,
+            city: city.trimmingCharacters(in: .whitespaces),
+            title: title.trimmingCharacters(in: .whitespaces),
+            description: description,
+            price: Double(price) ?? 0,
+            roomsAvailable: Int(rooms) ?? 1,
+            totalRooms: Int(totalRooms) ?? 1,
+            amenities: amenities,
+            photoURLs: photoURLs,
+            address: address,
+            availableFrom: Date(),
+            contactInfo: contactInfo,
+            flatmateInterests: [],
+            flatmateSchedule: "",
+            createdAt: Date()
+        )
+
+        let ok = await HousingManager.shared.createListing(listing)
+        isSubmitting = false
+        if ok {
+            onCreated()
+            dismiss()
+        } else {
+            errorMessage = "No se pudo publicar el piso. Inténtalo de nuevo."
         }
     }
 }
