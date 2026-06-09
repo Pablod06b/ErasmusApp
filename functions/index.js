@@ -1,11 +1,16 @@
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onRequest } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
 const { getMessaging } = require("firebase-admin/messaging");
 const logger = require("firebase-functions/logger");
+
+// Secreto para proteger el endpoint de migración (backfill).
+// Configurar con:  firebase functions:secrets:set ADMIN_SECRET
+const ADMIN_SECRET = defineSecret("ADMIN_SECRET");
 
 initializeApp();
 const db = getFirestore();
@@ -240,8 +245,8 @@ exports.deleteUserData = onRequest({ cors: true, invoker: "public" }, async (req
 // Migración de una sola vez para usuarios existentes.
 // Protegido por secreto: enviar header `x-admin-secret` igual a la env var ADMIN_SECRET.
 // Configurar el secreto con:  firebase functions:secrets:set ADMIN_SECRET
-exports.backfillUserSearch = onRequest({ cors: false }, async (req, res) => {
-  const expected = process.env.ADMIN_SECRET;
+exports.backfillUserSearch = onRequest({ cors: false, secrets: [ADMIN_SECRET] }, async (req, res) => {
+  const expected = ADMIN_SECRET.value();
   if (!expected || req.get("x-admin-secret") !== expected) {
     return res.status(403).send({ error: "Forbidden" });
   }
