@@ -1,6 +1,7 @@
 import Foundation
 import FirebaseFirestore
 import FirebaseStorage
+import FirebaseAuth
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -23,8 +24,12 @@ class PostManager: ObservableObject {
         guard let data = image.jpegData(compressionQuality: 0.7) else {
             throw NSError(domain: "AppError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Error compressing image"])
         }
-        
-        let ref = storage.reference().child("posts/\(postId).jpg")
+
+        guard let uid = Auth.auth().currentUser?.uid else {
+            throw NSError(domain: "AppError", code: -1, userInfo: [NSLocalizedDescriptionKey: "No autenticado"])
+        }
+        // Ruta con uid para poder verificar autoría en las reglas de Storage.
+        let ref = storage.reference().child("posts/\(uid)/\(postId).jpg")
         let metadata = StorageMetadata()
         metadata.contentType = "image/jpeg"
         

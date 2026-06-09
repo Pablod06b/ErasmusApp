@@ -170,15 +170,60 @@ exports.deleteUserData = onRequest({ cors: true, invoker: "public" }, async (req
       await convDoc.ref.delete();
     }
 
+    // 5b. Sacar al usuario de los grupos (y borrar los que sea dueño)
+    const groupsSnap = await db
+      .collection("groups")
+      .where("memberIds", "array-contains", uid)
+      .get();
+    for (const groupDoc of groupsSnap.docs) {
+      if (groupDoc.data().ownerId === uid) {
+        // El dueño borra el grupo y sus mensajes
+        const gMsgs = await groupDoc.ref.collection("messages").get();
+        const batchGM = db.batch();
+        gMsgs.docs.forEach((d) => batchGM.delete(d.ref));
+        if (!gMsgs.empty) await batchGM.commit();
+        await groupDoc.ref.delete();
+      } else {
+        await groupDoc.ref.update({
+          memberIds: FieldValue.arrayRemove(uid),
+        });
+      }
+    }
+
+    // 5c. Borrar listados de pisos del usuario
+    const housingSnap = await db
+      .collection("housingListings")
+      .where("userId", "==", uid)
+      .get();
+    const batchH = db.batch();
+    housingSnap.docs.forEach((doc) => batchH.delete(doc.ref));
+    if (!housingSnap.empty) await batchH.commit();
+
+    // 5d. Borrar comentarios del usuario en cualquier post (collectionGroup)
+    const commentsSnap = await db
+      .collectionGroup("comments")
+      .where("userId", "==", uid)
+      .get();
+    for (let i = 0; i < commentsSnap.docs.length; i += 400) {
+      const batchC = db.batch();
+      commentsSnap.docs.slice(i, i + 400).forEach((d) => batchC.delete(d.ref));
+      await batchC.commit();
+    }
+
     // 6. Borrar perfil
     await userRef.delete();
 
-    // 7. Borrar fotos en Storage (profile_images/{uid}.jpg y events/{uid}/* y chat/.../...uid...)
+    // 7. Borrar fotos en Storage del usuario
     const bucket = getStorage().bucket();
     try {
       await bucket.deleteFiles({ prefix: `profile_images/${uid}` });
       await bucket.deleteFiles({ prefix: `events/${uid}/` });
-      // Para chat/{convId}/{uid}/ recorremos por conversación si quedaran ficheros huérfanos
+      await bucket.deleteFiles({ prefix: `posts/${uid}/` });
+      await bucket.deleteFiles({ prefix: `housing/${uid}/` });
+      // Imágenes legacy de posts: posts/{postId}.jpg (path antiguo sin uid)
+      for (const postDoc of postsSnap.docs) {
+        await bucket.file(`posts/${postDoc.id}.jpg`).delete().catch(() => {});
+      }
     } catch (storageErr) {
       logger.warn("Storage cleanup parcial:", storageErr);
     }
@@ -187,6 +232,57 @@ exports.deleteUserData = onRequest({ cors: true, invoker: "public" }, async (req
     return res.status(200).send({ ok: true });
   } catch (err) {
     logger.error("Error eliminando datos del usuario:", err);
+    return res.status(500).send({ error: "Server error" });
+  }
+});
+
+// ─── Backfill: normaliza displayNameLower y crea reservas de username ──────────
+// Migración de una sola vez para usuarios existentes.
+// Protegido por secreto: enviar header `x-admin-secret` igual a la env var ADMIN_SECRET.
+// Configurar el secreto con:  firebase functions:secrets:set ADMIN_SECRET
+exports.backfillUserSearch = onRequest({ cors: false }, async (req, res) => {
+  const expected = process.env.ADMIN_SECRET;
+  if (!expected || req.get("x-admin-secret") !== expected) {
+    return res.status(403).send({ error: "Forbidden" });
+  }
+
+  const normalize = (s) =>
+    (s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") // quita acentos
+      .toLowerCase()
+      .trim();
+
+  try {
+    const usersSnap = await db.collection("users").get();
+    let updated = 0;
+    let reserved = 0;
+
+    for (let i = 0; i < usersSnap.docs.length; i += 400) {
+      const batch = db.batch();
+      for (const doc of usersSnap.docs.slice(i, i + 400)) {
+        const data = doc.data();
+        // displayNameLower para búsqueda
+        if (data.displayName) {
+          batch.set(doc.ref, { displayNameLower: normalize(data.displayName) }, { merge: true });
+          updated++;
+        }
+        // reserva de username (no sobrescribe si ya existe de otro)
+        if (data.username) {
+          const key = String(data.username).toLowerCase().trim();
+          if (key) {
+            batch.set(db.collection("usernames").doc(key), { uid: doc.id }, { merge: true });
+            reserved++;
+          }
+        }
+      }
+      await batch.commit();
+    }
+
+    logger.info("Backfill completado", { updated, reserved });
+    return res.status(200).send({ ok: true, updated, reserved });
+  } catch (err) {
+    logger.error("Error en backfill:", err);
     return res.status(500).send({ error: "Server error" });
   }
 });

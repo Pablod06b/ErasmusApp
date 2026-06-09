@@ -139,6 +139,19 @@ service cloud.firestore {
       }
     }
 
+    // ---------- usernames (reservas de unicidad) ----------
+    // usernames/{nombreNormalizado} -> { uid }. Garantiza unicidad de username.
+    // Solo puedes crear/actualizar/borrar una reserva que apunte a tu propio uid,
+    // y no puedes sobrescribir la de otro usuario.
+    match /usernames/{name} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
     // ---------- housingListings ----------
     // Pisos: lectura para cualquier autenticado; solo el dueño crea/edita/borra el suyo.
     match /housingListings/{listingId} {

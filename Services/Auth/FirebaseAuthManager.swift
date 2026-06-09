@@ -332,8 +332,12 @@ class FirebaseAuthManager: ObservableObject {
 
     // MARK: - Firestore Operations
     private func saveUserProfile(_ user: UserProfile) async throws {
-        let data = try Firestore.Encoder().encode(user)
+        var data = try Firestore.Encoder().encode(user)
+        // Campo normalizado para búsquedas insensibles a mayúsculas/acentos
+        data["displayNameLower"] = normalizedForSearch(user.displayName)
         try await db.collection("users").document(user.id).setData(data)
+        // Reserva el username para garantizar unicidad
+        await UserProfileManager.shared.reserveUsername(user.username, userId: user.id)
     }
     
     private func fetchUserProfile(uid: String) async {

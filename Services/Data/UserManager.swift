@@ -42,11 +42,13 @@ class UserManager: ObservableObject {
 
     // MARK: - Search Users by display name
     func searchUsers(query searchQuery: String) async -> [UserProfile] {
-        guard !searchQuery.isEmpty else { return [] }
+        let normalized = normalizedForSearch(searchQuery)
+        guard !normalized.isEmpty else { return [] }
         do {
+            // Búsqueda por prefijo sobre el campo normalizado (insensible a mayúsculas/acentos)
             let snapshot = try await db.collection("users")
-                .whereField("displayName", isGreaterThanOrEqualTo: searchQuery)
-                .whereField("displayName", isLessThan: searchQuery + "\u{f8ff}")
+                .whereField("displayNameLower", isGreaterThanOrEqualTo: normalized)
+                .whereField("displayNameLower", isLessThan: normalized + "\u{f8ff}")
                 .limit(to: 15)
                 .getDocuments()
 

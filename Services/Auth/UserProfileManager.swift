@@ -71,22 +71,34 @@ class UserProfileManager: ObservableObject {
         return max(0, remaining)
     }
 
-    /// Comprueba si un username está libre (ignorando mayúsculas y al propio usuario).
-    func isUsernameAvailable(_ username: String, currentUserId: String) async throws -> Bool {
-        let normalized = username.lowercased().trimmingCharacters(in: .whitespaces)
-        let snapshot = try await db.collection("users")
-            .whereField("username", isEqualTo: normalized)
-            .limit(to: 1)
-            .getDocuments()
-        // Disponible si no hay nadie o si el único resultado es el propio usuario
-        return snapshot.documents.allSatisfy { $0.documentID == currentUserId }
+    /// Clave normalizada que se usa como ID en la colección `usernames`.
+    static func usernameKey(_ username: String) -> String {
+        username.lowercased().trimmingCharacters(in: .whitespaces)
     }
 
-    /// Cambia el username comprobando cooldown y disponibilidad.
-    func changeUsername(userId: String, oldUsername: String, newUsername: String) async throws {
-        let normalized = newUsername.lowercased().trimmingCharacters(in: .whitespaces)
+    /// Reserva un username para un usuario (colección `usernames/{key}`).
+    /// Se usa al registrarse. No comprueba colisiones de forma atómica (eso lo hace changeUsername).
+    func reserveUsername(_ username: String, userId: String) async {
+        let key = Self.usernameKey(username)
+        guard !key.isEmpty else { return }
+        try? await db.collection("usernames").document(key).setData(["uid": userId])
+    }
 
-        guard Self.isValidUsernameFormat(normalized) else {
+    /// Comprueba si un username está libre consultando la colección de reservas.
+    func isUsernameAvailable(_ username: String, currentUserId: String) async throws -> Bool {
+        let key = Self.usernameKey(username)
+        let doc = try await db.collection("usernames").document(key).getDocument()
+        guard doc.exists else { return true }
+        // Libre solo si la reserva es del propio usuario
+        return (doc.data()?["uid"] as? String) == currentUserId
+    }
+
+    /// Cambia el username de forma atómica: comprueba cooldown, reserva el nuevo
+    /// nombre (fallando si lo tiene otro) y libera el anterior.
+    func changeUsername(userId: String, oldUsername: String, newUsername: String) async throws {
+        let newKey = Self.usernameKey(newUsername)
+
+        guard Self.isValidUsernameFormat(newKey) else {
             throw NSError(domain: "AppError", code: -1,
                           userInfo: [NSLocalizedDescriptionKey: "Formato de nombre de usuario no válido"])
         }
@@ -101,16 +113,32 @@ class UserProfileManager: ObservableObject {
             }
         }
 
-        // Disponibilidad
-        let available = try await isUsernameAvailable(normalized, currentUserId: userId)
-        guard available else {
-            throw NSError(domain: "AppError", code: -1,
-                          userInfo: [NSLocalizedDescriptionKey: "Ese nombre de usuario ya está en uso"])
-        }
+        let oldKey = Self.usernameKey(oldUsername)
+        let usernames = db.collection("usernames")
+        let usersRef = db.collection("users").document(userId)
 
-        try await db.collection("users").document(userId).updateData([
-            "username": normalized,
-            "usernameLastChangedAt": Timestamp(date: Date())
-        ])
+        // Transacción: reserva atómica del nuevo nombre + liberación del anterior + update del perfil
+        _ = try await db.runTransaction { transaction, errorPointer in
+            do {
+                let newDoc = try transaction.getDocument(usernames.document(newKey))
+                if newDoc.exists, (newDoc.data()?["uid"] as? String) != userId {
+                    errorPointer?.pointee = NSError(domain: "AppError", code: 409,
+                        userInfo: [NSLocalizedDescriptionKey: "Ese nombre de usuario ya está en uso"])
+                    return nil
+                }
+                transaction.setData(["uid": userId], forDocument: usernames.document(newKey))
+                if oldKey != newKey, !oldKey.isEmpty {
+                    transaction.deleteDocument(usernames.document(oldKey))
+                }
+                transaction.updateData([
+                    "username": newKey,
+                    "usernameLastChangedAt": Timestamp(date: Date())
+                ], forDocument: usersRef)
+                return nil
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
     }
 }

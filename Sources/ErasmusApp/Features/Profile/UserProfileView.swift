@@ -1445,6 +1445,7 @@ struct EditProfileView: View {
 
             var updates: [String: Any] = [
                 "displayName": name.trimmingCharacters(in: .whitespaces),
+                "displayNameLower": normalizedForSearch(name),
                 "bio": bio,
                 "university": university,
                 "career": career,

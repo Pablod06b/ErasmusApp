@@ -1,6 +1,15 @@
 import Foundation
 
 // MARK: - User Profile Model
+
+/// Normaliza un texto para búsquedas insensibles a mayúsculas y acentos.
+/// "María José" -> "maria jose"
+func normalizedForSearch(_ text: String) -> String {
+    text.folding(options: .diacriticInsensitive, locale: .current)
+        .lowercased()
+        .trimmingCharacters(in: .whitespaces)
+}
+
 struct UserProfile: Codable, Identifiable {
     var id: String
     let email: String

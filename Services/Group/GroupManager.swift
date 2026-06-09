@@ -11,10 +11,33 @@ class GroupManager: ObservableObject {
     @Published var error: String?
     
     @Published var groupMembers: [UserProfile] = []
-    
+
     private let db = Firestore.firestore()
-    
+    private var groupListener: ListenerRegistration?
+
     private init() {}
+
+    // MARK: - Realtime listener (tareas, calendario, miembros)
+    func startListeningToGroup(groupId: String) {
+        groupListener?.remove()
+        groupListener = db.collection("groups").document(groupId)
+            .addSnapshotListener { [weak self] snapshot, error in
+                guard let self = self else { return }
+                guard let snapshot = snapshot, snapshot.exists else {
+                    // El grupo se borró o el usuario salió
+                    if error == nil { self.currentGroup = nil }
+                    return
+                }
+                if let group = try? snapshot.data(as: SocialGroup.self) {
+                    self.currentGroup = group
+                }
+            }
+    }
+
+    func stopListeningToGroup() {
+        groupListener?.remove()
+        groupListener = nil
+    }
     
     // MARK: - Join Group
     func joinGroup(code: String) async -> Bool {
@@ -51,6 +74,7 @@ class GroupManager: ObservableObject {
                 ])
                 
                 self.currentGroup = group
+                startListeningToGroup(groupId: group.id)
                 isLoading = false
                 return true
             } else {
@@ -92,6 +116,7 @@ class GroupManager: ObservableObject {
                 "groupIds": FieldValue.arrayRemove([groupId])
             ])
             
+            stopListeningToGroup()
             self.currentGroup = nil
             self.groupMembers = []
             isLoading = false
@@ -115,8 +140,11 @@ class GroupManager: ObservableObject {
             
             if let doc = snapshot.documents.first {
                 self.currentGroup = try doc.data(as: SocialGroup.self)
+                // Escucha en tiempo real cambios (tareas, calendario, miembros)
+                startListeningToGroup(groupId: doc.documentID)
             } else {
                 self.currentGroup = nil
+                stopListeningToGroup()
             }
         } catch {
             print("Error fetching user group: \(error)")
@@ -233,6 +261,7 @@ class GroupManager: ObservableObject {
                 "groupIds": FieldValue.arrayUnion([newGroup.id])
             ])
             self.currentGroup = newGroup
+            startListeningToGroup(groupId: newGroup.id)
             isLoading = false
             return true
         } catch {
@@ -279,6 +308,7 @@ class GroupManager: ObservableObject {
 
     // MARK: - Reset State
     func reset() {
+        stopListeningToGroup()
         self.currentGroup = nil
         self.groupMembers = []
     }
