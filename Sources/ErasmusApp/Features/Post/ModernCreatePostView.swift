@@ -30,6 +30,10 @@ struct ModernCreatePostView: View {
     @State private var showPreview = false
     @State private var currentStep = 0
     @State private var imageName: String?
+    // Housing-specific
+    @State private var address = ""
+    @State private var rooms = ""
+    @State private var expensesIncluded = false
 
     var canProceedToNextStep: Bool {
         switch currentStep {
@@ -40,9 +44,7 @@ struct ModernCreatePostView: View {
         }
     }
 
-    let destinations = ["Salamanca", "Madrid", "Barcelona", "Valencia", "Roma",
-                        "París", "Berlín", "Lisboa", "Milán", "Ámsterdam",
-                        "Praga", "Viena", "Budapest", "Varsovia", "Dublín"]
+    let destinations = AvailableCities.activeNames
     
     var body: some View {
         NavigationView {
@@ -84,6 +86,9 @@ struct ModernCreatePostView: View {
                                 date: $date,
                                 category: $category,
                                 contact: $contact,
+                                address: $address,
+                                rooms: $rooms,
+                                expensesIncluded: $expensesIncluded,
                                 destinations: destinations,
                                 selectedType: selectedType
                             ))
@@ -206,7 +211,10 @@ struct ModernCreatePostView: View {
             visibility: visibility,
             imageName: imageUrl,
             category: category.isEmpty ? nil : category,
-            contact: contact.isEmpty ? nil : contact
+            contact: contact.isEmpty ? nil : contact,
+            address: selectedType == .housing ? (address.isEmpty ? nil : address) : nil,
+            rooms: selectedType == .housing ? Int(rooms) : nil,
+            expensesIncluded: selectedType == .housing ? expensesIncluded : nil
         )
     }
 }
@@ -292,94 +300,111 @@ struct DetailsInputView: View {
     @Binding var date: Date
     @Binding var category: String
     @Binding var contact: String
+    @Binding var address: String
+    @Binding var rooms: String
+    @Binding var expensesIncluded: Bool
     let destinations: [String]
     let selectedType: PostType
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Detalles de la publicación")
                 .font(.title2)
                 .fontWeight(.bold)
-            
+
             VStack(spacing: 16) {
-                // Title
-                CreatePostTextField(
-                    title: "Título",
-                    text: $title,
-                    placeholder: "Escribe un título atractivo",
-                    icon: "textformat"
-                )
-                
-                // Description
-                CreatePostTextArea(
-                    title: "Descripción",
-                    text: $description,
-                    placeholder: "Describe tu publicación...",
-                    icon: "text.quote"
-                )
-                
-                // Location
-                CreatePostTextField(
-                    title: "Ubicación",
-                    text: $location,
-                    placeholder: "¿Dónde será?",
-                    icon: "location"
-                )
-                
-                // Destination
+                CreatePostTextField(title: "Título", text: $title,
+                                    placeholder: "Escribe un título atractivo", icon: "textformat")
+
+                CreatePostTextArea(title: "Descripción", text: $description,
+                                   placeholder: "Describe tu publicación...", icon: "text.quote")
+
+                // Housing: dirección en lugar de ubicación genérica
+                if selectedType == .housing {
+                    housingSection
+                } else {
+                    CreatePostTextField(title: "Ubicación", text: $location,
+                                        placeholder: "¿Dónde será?", icon: "location")
+                }
+
+                // Destino
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Image(systemName: "globe")
-                            .foregroundColor(.blue)
-                        Text("Destino")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
+                        Image(systemName: "globe").foregroundColor(.blue)
+                        Text("Destino").font(.subheadline).fontWeight(.medium)
                     }
-                    
                     Picker("Destino", selection: $destination) {
-                        ForEach(destinations, id: \.self) { city in
-                            Text(city).tag(city)
-                        }
+                        ForEach(destinations, id: \.self) { Text($0).tag($0) }
                     }
                     .pickerStyle(.menu)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 10)
-                    .background(Color.gray.opacity(0.1))
-                    .cornerRadius(8)
+                    .padding(.horizontal, 8).padding(.vertical, 10)
+                    .background(Color.gray.opacity(0.1)).cornerRadius(8)
                 }
-                
-                // Date
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: "calendar")
-                            .foregroundColor(.orange)
-                        Text("Fecha")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
+
+                // Fecha — no necesaria para pisos
+                if selectedType != .housing {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: "calendar").foregroundColor(.orange)
+                            Text("Fecha").font(.subheadline).fontWeight(.medium)
+                        }
+                        DatePicker("", selection: $date, displayedComponents: [.date, .hourAndMinute])
+                            .datePickerStyle(.compact).labelsHidden()
                     }
-                    
-                    DatePicker("", selection: $date, displayedComponents: [.date, .hourAndMinute])
-                        .datePickerStyle(.compact)
-                        .labelsHidden()
                 }
-                
-                // Category
-                CreatePostTextField(
-                    title: "Categoría",
-                    text: $category,
-                    placeholder: "Ej: Discotecas, Eventos, etc.",
-                    icon: "tag"
-                )
-                
-                // Contact
-                CreatePostTextField(
-                    title: "Contacto (opcional)",
-                    text: $contact,
-                    placeholder: "Teléfono, email, etc.",
-                    icon: "phone"
-                )
+
+                CreatePostTextField(title: "Categoría", text: $category,
+                                    placeholder: "Ej: Discotecas, Eventos, etc.", icon: "tag")
+
+                CreatePostTextField(title: "Contacto (opcional)", text: $contact,
+                                    placeholder: "Teléfono, email, WhatsApp…", icon: "phone")
             }
+        }
+    }
+
+    // MARK: Housing fields
+    @ViewBuilder private var housingSection: some View {
+        VStack(spacing: 16) {
+            // Banner identificador
+            HStack(spacing: 8) {
+                Image(systemName: "house.fill").foregroundColor(.orange)
+                Text("Información del piso").font(.subheadline).fontWeight(.semibold)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(Color.orange.opacity(0.1))
+            .cornerRadius(10)
+
+            CreatePostTextField(title: "Dirección completa", text: $address,
+                                placeholder: "Calle, número, piso…", icon: "mappin.and.ellipse")
+
+            // Habitaciones disponibles
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "bed.double.fill").foregroundColor(.blue)
+                    Text("Habitaciones disponibles").font(.subheadline).fontWeight(.medium)
+                }
+                #if os(iOS)
+                TextField("Nº de habitaciones", text: $rooms)
+                    .keyboardType(.numberPad)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                #else
+                TextField("Nº de habitaciones", text: $rooms)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                #endif
+            }
+
+            // Gastos incluidos
+            HStack {
+                Image(systemName: "bolt.fill").foregroundColor(.yellow)
+                Text("Gastos incluidos").font(.subheadline).fontWeight(.medium)
+                Spacer()
+                Toggle("", isOn: $expensesIncluded).labelsHidden()
+            }
+            .padding(12)
+            .background(Color.gray.opacity(0.08))
+            .cornerRadius(10)
         }
     }
 }
@@ -649,26 +674,40 @@ extension ModernCreatePostView {
     @MainActor
     private func publishPost() async {
         isLoading = true
-        
+
         do {
             var finalImageUrl: String? = nil
-            
+
             #if canImport(UIKit)
-            if let imageToUpload = selectedImage {
+            // Prioridad: UIImage ya cargada. Si por algún motivo aún no está lista,
+            // recargar desde el PhotosPickerItem directamente para ser 100% fiables.
+            var imageToUpload: UIImage? = selectedImage
+            if imageToUpload == nil, let item = selectedPhoto {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    imageToUpload = UIImage(data: data)
+                }
+            }
+            if let uiImage = imageToUpload {
                 let tempPostId = UUID().uuidString
-                finalImageUrl = try await PostManager.shared.uploadPostImage(imageToUpload, postId: tempPostId)
+                finalImageUrl = try await PostManager.shared.uploadPostImage(uiImage, postId: tempPostId)
             }
             #endif
-            
+
             let newPost = createPreviewPost(imageUrl: finalImageUrl)
             try await PostManager.shared.createPost(newPost)
             
             // Also save locally for immediate UI update (optional if we listen to Firestore)
             posts.append(newPost)
             
+            #if os(iOS)
+            HapticManager.shared.success()
+            #endif
             showPreview = false
             dismiss()
         } catch {
+            #if os(iOS)
+            HapticManager.shared.error()
+            #endif
             errorMessage = "No se pudo publicar. Comprueba tu conexión e inténtalo de nuevo."
             showError = true
         }

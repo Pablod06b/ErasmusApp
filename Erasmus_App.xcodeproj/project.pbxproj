@@ -13,6 +13,7 @@
 		2C04199440E5AFA4267621C7 /* GoogleSignInHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F64893F4E89ABDB0E65B0C /* GoogleSignInHelper.swift */; };
 		30DA6A080C264A6C45BBCAC0 /* OpenPlanDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA63352294E728D50C6AC31 /* OpenPlanDetailView.swift */; };
 		40EF67946FFBA68D1EA10555 /* DestinationExplorerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD4BBDA6F3A204DB3CCB004 /* DestinationExplorerView.swift */; };
+		62CBD6E10EFC451F92E761DC /* EventCreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2829E7DACFBF4DB49430CD1A /* EventCreateView.swift */; };
 		7C520AAF59F1F6D1E8BE375E /* LocationSearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A545073930DB66CE5837D48 /* LocationSearchViewModel.swift */; };
 		81959742023FF26D122ACBED /* GroupChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BFA789B0BF18A7DA9E784F8 /* GroupChatView.swift */; };
 		831C34712EEB9BD700E33724 /* FirebaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C343A2EEB9BD700E33724 /* FirebaseConfig.swift */; };
@@ -23,7 +24,6 @@
 		831C347A2EEB9BD700E33724 /* LocationMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C346E2EEB9BD700E33724 /* LocationMapView.swift */; };
 		831C347C2EEB9BD700E33724 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C34372EEB9BD700E33724 /* ContentView.swift */; };
 		831C347E2EEB9BD700E33724 /* PostCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C346C2EEB9BD700E33724 /* PostCardView.swift */; };
-		831C347F2EEB9BD700E33724 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C34472EEB9BD700E33724 /* OnboardingView.swift */; };
 		831C34802EEB9BD700E33724 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C343E2EEB9BD700E33724 /* Models.swift */; };
 		831C34812EEB9BD700E33724 /* Erasmus_AppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C34392EEB9BD700E33724 /* Erasmus_AppApp.swift */; };
 		831C34822EEB9BD700E33724 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C34512EEB9BD700E33724 /* ChatView.swift */; };
@@ -33,7 +33,6 @@
 		831C34862EEB9BD700E33724 /* UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C343F2EEB9BD700E33724 /* UserProfile.swift */; };
 		831C34872EEB9BD700E33724 /* PersonCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C346B2EEB9BD700E33724 /* PersonCardView.swift */; };
 		831C34882EEB9BD700E33724 /* EventCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C346A2EEB9BD700E33724 /* EventCardView.swift */; };
-		831C34892EEB9BD700E33724 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C344F2EEB9BD700E33724 /* AuthView.swift */; };
 		831C348A2EEB9BD700E33724 /* ForgotPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C34422EEB9BD700E33724 /* ForgotPasswordView.swift */; };
 		831C348C2EEB9BD700E33724 /* EntradaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C34542EEB9BD700E33724 /* EntradaView.swift */; };
 		831C348D2EEB9BD700E33724 /* ModernOnboardingComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C34452EEB9BD700E33724 /* ModernOnboardingComponents.swift */; };
@@ -43,6 +42,9 @@
 		836D5C412EEE3D8A00C027E4 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836D5C402EEE3D8A00C027E4 /* ChatModels.swift */; };
 		8399C52C2EF43E10001BC9C6 /* Group.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8399C52B2EF43E10001BC9C6 /* Group.swift */; };
 		8399C52F2EF43E6E001BC9C6 /* ModernBadgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8399C52D2EF43E6E001BC9C6 /* ModernBadgeView.swift */; };
+		CA1234560000000000CACHE01 /* CachedAsyncImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1234560000000000CACHE02 /* CachedAsyncImage.swift */; };
+		CA1234560000000000CACHE03 /* ImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1234560000000000CACHE04 /* ImageCache.swift */; };
+		CA1234560000000000HAPTIC1 /* HapticManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1234560000000000HAPTIC2 /* HapticManager.swift */; };
 		8399C5332EF43F71001BC9C6 /* GroupDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8399C5302EF43F71001BC9C6 /* GroupDetailView.swift */; };
 		8399C5342EF43F71001BC9C6 /* GroupJoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8399C5312EF43F71001BC9C6 /* GroupJoinView.swift */; };
 		8399C5432EF43FC7001BC9C6 /* EventManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8399C53A2EF43FC7001BC9C6 /* EventManager.swift */; };
@@ -55,13 +57,38 @@
 		8399C54A2EF43FC7001BC9C6 /* GroupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8399C53E2EF43FC7001BC9C6 /* GroupManager.swift */; };
 		83BE67312EECF03800364DBE /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 83BE672F2EECEF9000364DBE /* GoogleService-Info.plist */; };
 		83E4BF152FA02B1000C04300 /* LiquidGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E4BF142FA02B1000C04300 /* LiquidGlass.swift */; };
-		62CBD6E10EFC451F92E761DC /* EventCreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2829E7DACFBF4DB49430CD1A /* EventCreateView.swift */; };
 		84D453862864F72CE39030DE /* GroupCreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DA51465D7F5D39BF34F0883 /* GroupCreateView.swift */; };
 		8CF90CD7663DB5B81BDB5A84 /* PostDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C377D978A878D8D169040DA8 /* PostDetailView.swift */; };
 		8E400CB91F21AC68F9AA4CF4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA44DBF82DBF80AD31CB8C99 /* SettingsView.swift */; };
 		9C92615225BAD69AF1F4764D /* SocialModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 660605F5B2C252C4242036AB /* SocialModels.swift */; };
 		9FE8915E1CCD5152A9FAD883 /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEDF721358466BD3D2232C7 /* FavoritesManager.swift */; };
+		AAAA00000000000000000001 /* HousingManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA00000000000000000002 /* HousingManager.swift */; };
+		AA1234560000000000000002 /* NavigationRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1234560000000000000001 /* NavigationRouter.swift */; };
+		AB1234560000000000000003 /* EventDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1234560000000000000004 /* EventDetailView.swift */; };
 		AB2E2E64CAD62DA37D5E52B4 /* SocialMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F4036D301070C0E988509CF /* SocialMapView.swift */; };
+		AC1234560000000000000005 /* BlockedUsersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1234560000000000000006 /* BlockedUsersView.swift */; };
+		AD1234560000000000000007 /* AppErrorManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1234560000000000000008 /* AppErrorManager.swift */; };
+		AE1234560000000000000009 /* SupportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE123456000000000000000A /* SupportViews.swift */; };
+		AF123456000000000000000B /* FriendRequestsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF123456000000000000000C /* FriendRequestsView.swift */; };
+		B012345600000000000000D /* EmailChangeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B012345600000000000000E /* EmailChangeView.swift */; };
+		B112345600000000000000F /* DeleteAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11234560000000000000010 /* DeleteAccountView.swift */; };
+		B21234560000000000000011 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21234560000000000000012 /* AppConfig.swift */; };
+		B31234560000000000000013 /* AppAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31234560000000000000014 /* AppAnalytics.swift */; };
+		B41234560000000000000015 /* AppStates.swift in Sources */ = {isa = PBXBuildFile; fileRef = B41234560000000000000016 /* AppStates.swift */; };
+		B51234560000000000000017 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B51234560000000000000018 /* NetworkMonitor.swift */; };
+		B61234560000000000000019 /* NoConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6123456000000000000001A /* NoConnectionView.swift */; };
+		B7123456000000000000001B /* ContentNotAvailableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7123456000000000000001C /* ContentNotAvailableView.swift */; };
+		B8123456000000000000001D /* AppMaintenanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8123456000000000000001E /* AppMaintenanceView.swift */; };
+		B9123456000000000000001F /* AvailableCities.swift in Sources */ = {isa = PBXBuildFile; fileRef = B91234560000000000000020 /* AvailableCities.swift */; };
+		BA1234560000000000000021 /* CityRequestManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1234560000000000000022 /* CityRequestManager.swift */; };
+		BB1234560000000000000023 /* CityComingSoonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1234560000000000000024 /* CityComingSoonView.swift */; };
+		BC1234560000000000000025 /* CityPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1234560000000000000026 /* CityPicker.swift */; };
+		BD1234560000000000000027 /* FollowListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1234560000000000000028 /* FollowListView.swift */; };
+		BE1234560000000000000029 /* GeocodeCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE123456000000000000002A /* GeocodeCache.swift */; };
+		BF123456000000000000002B /* CityGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF123456000000000000002C /* CityGuide.swift */; };
+		C012345600000000000000D2 /* CityGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C012345600000000000000D3 /* CityGuideView.swift */; };
+		C112345600000000000000D4 /* PhoneAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C112345600000000000000D5 /* PhoneAuthManager.swift */; };
+		C212345600000000000000D6 /* VerifyEmailBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C212345600000000000000D7 /* VerifyEmailBanner.swift */; };
 		B5D2219365489B66E392FB23 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1B08EC0D750C64AC52C16E /* FavoritesView.swift */; };
 		B798A4E0EECC471F1C6FDD3F /* AppleSignInHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72917690F718C843DF651197 /* AppleSignInHelper.swift */; };
 		B9682A26F7560430478D22BA /* MyGroupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AD57CA0625B88EED47686BA /* MyGroupView.swift */; };
@@ -106,8 +133,8 @@
 		0E4E72CA7ADCAFD690F9F4F6 /* ExploreView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExploreView.swift; path = Sources/ErasmusApp/Features/Explore/ExploreView.swift; sourceTree = SOURCE_ROOT; };
 		14C9892409450B5DF0AAEE1B /* Pods-Erasmus_App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Erasmus_App.release.xcconfig"; path = "Target Support Files/Pods-Erasmus_App/Pods-Erasmus_App.release.xcconfig"; sourceTree = "<group>"; };
 		1FE9D4A6B3EAF0B9A2A3768B /* NotificationManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationManager.swift; path = Sources/ErasmusApp/Services/Notifications/NotificationManager.swift; sourceTree = "<group>"; };
-		2BD4BBDA6F3A204DB3CCB004 /* DestinationExplorerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DestinationExplorerView.swift; path = Sources/ErasmusApp/Features/Destinations/DestinationExplorerView.swift; sourceTree = SOURCE_ROOT; };
 		2829E7DACFBF4DB49430CD1A /* EventCreateView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EventCreateView.swift; path = Sources/ErasmusApp/Features/Events/EventCreateView.swift; sourceTree = SOURCE_ROOT; };
+		2BD4BBDA6F3A204DB3CCB004 /* DestinationExplorerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DestinationExplorerView.swift; path = Sources/ErasmusApp/Features/Destinations/DestinationExplorerView.swift; sourceTree = SOURCE_ROOT; };
 		2DA51465D7F5D39BF34F0883 /* GroupCreateView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GroupCreateView.swift; path = ../Sources/ErasmusApp/Features/Groups/GroupCreateView.swift; sourceTree = "<group>"; };
 		2E874BC79FF8AAA5DA3422C4 /* NotificationsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationsView.swift; path = Sources/ErasmusApp/Features/Notifications/NotificationsView.swift; sourceTree = "<group>"; };
 		4A545073930DB66CE5837D48 /* LocationSearchViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocationSearchViewModel.swift; path = Sources/ErasmusApp/Features/Location/LocationSearchViewModel.swift; sourceTree = "<group>"; };
@@ -126,9 +153,7 @@
 		831C34432EEB9BD700E33724 /* ModernLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernLoginView.swift; sourceTree = "<group>"; };
 		831C34452EEB9BD700E33724 /* ModernOnboardingComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernOnboardingComponents.swift; sourceTree = "<group>"; };
 		831C34462EEB9BD700E33724 /* ModernOnboardingFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernOnboardingFlow.swift; sourceTree = "<group>"; };
-		831C34472EEB9BD700E33724 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		831C34492EEB9BD700E33724 /* ModernSignUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernSignUpView.swift; sourceTree = "<group>"; };
-		831C344F2EEB9BD700E33724 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
 		831C34512EEB9BD700E33724 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		831C34542EEB9BD700E33724 /* EntradaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntradaView.swift; sourceTree = "<group>"; };
 		831C34552EEB9BD700E33724 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -146,6 +171,9 @@
 		836D5C402EEE3D8A00C027E4 /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
 		8399C52B2EF43E10001BC9C6 /* Group.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Group.swift; sourceTree = "<group>"; };
 		8399C52D2EF43E6E001BC9C6 /* ModernBadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernBadgeView.swift; sourceTree = "<group>"; };
+		CA1234560000000000CACHE02 /* CachedAsyncImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedAsyncImage.swift; sourceTree = "<group>"; };
+		CA1234560000000000CACHE04 /* ImageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCache.swift; sourceTree = "<group>"; };
+		CA1234560000000000HAPTIC2 /* HapticManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticManager.swift; sourceTree = "<group>"; };
 		8399C5302EF43F71001BC9C6 /* GroupDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupDetailView.swift; sourceTree = "<group>"; };
 		8399C5312EF43F71001BC9C6 /* GroupJoinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupJoinView.swift; sourceTree = "<group>"; };
 		8399C5352EF43FC7001BC9C6 /* FirebaseAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseAuthManager.swift; sourceTree = "<group>"; };
@@ -164,13 +192,39 @@
 		8FF19CDAA721EC592A202BEE /* SocialManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SocialManager.swift; path = Sources/ErasmusApp/Services/Social/SocialManager.swift; sourceTree = SOURCE_ROOT; };
 		9AD57CA0625B88EED47686BA /* MyGroupView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MyGroupView.swift; path = ../Sources/ErasmusApp/Features/Groups/MyGroupView.swift; sourceTree = "<group>"; };
 		9DE0DC2E9322612B44F532D7 /* Pods_Erasmus_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Erasmus_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA1234560000000000000001 /* NavigationRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationRouter.swift; sourceTree = "<group>"; };
+		AB1234560000000000000004 /* EventDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EventDetailView.swift; path = Sources/ErasmusApp/Features/Events/EventDetailView.swift; sourceTree = SOURCE_ROOT; };
 		ABA63352294E728D50C6AC31 /* OpenPlanDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenPlanDetailView.swift; path = Sources/ErasmusApp/Features/Plans/OpenPlanDetailView.swift; sourceTree = SOURCE_ROOT; };
+		AC1234560000000000000006 /* BlockedUsersView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BlockedUsersView.swift; path = ../Sources/ErasmusApp/Features/Profile/BlockedUsersView.swift; sourceTree = "<group>"; };
+		AD1234560000000000000008 /* AppErrorManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppErrorManager.swift; path = ../Sources/ErasmusApp/Services/Errors/AppErrorManager.swift; sourceTree = "<group>"; };
+		AE123456000000000000000A /* SupportViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SupportViews.swift; path = ../Sources/ErasmusApp/Features/Profile/SupportViews.swift; sourceTree = "<group>"; };
+		AF123456000000000000000C /* FriendRequestsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FriendRequestsView.swift; path = ../Sources/ErasmusApp/Features/Social/FriendRequestsView.swift; sourceTree = "<group>"; };
+		B012345600000000000000E /* EmailChangeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EmailChangeView.swift; path = ../Sources/ErasmusApp/Features/Profile/EmailChangeView.swift; sourceTree = "<group>"; };
+		B11234560000000000000010 /* DeleteAccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DeleteAccountView.swift; path = ../Sources/ErasmusApp/Features/Profile/DeleteAccountView.swift; sourceTree = "<group>"; };
+		B21234560000000000000012 /* AppConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppConfig.swift; path = ../Sources/ErasmusApp/Core/Config/AppConfig.swift; sourceTree = "<group>"; };
+		B31234560000000000000014 /* AppAnalytics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppAnalytics.swift; path = ../Sources/ErasmusApp/Services/Analytics/AppAnalytics.swift; sourceTree = "<group>"; };
+		B41234560000000000000016 /* AppStates.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppStates.swift; path = ../Sources/ErasmusApp/UI/Components/AppStates.swift; sourceTree = "<group>"; };
+		B51234560000000000000018 /* NetworkMonitor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NetworkMonitor.swift; path = ../Sources/ErasmusApp/Services/Network/NetworkMonitor.swift; sourceTree = "<group>"; };
+		B6123456000000000000001A /* NoConnectionView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NoConnectionView.swift; path = ../Sources/ErasmusApp/UI/ErrorScreens/NoConnectionView.swift; sourceTree = "<group>"; };
+		B7123456000000000000001C /* ContentNotAvailableView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ContentNotAvailableView.swift; path = ../Sources/ErasmusApp/UI/ErrorScreens/ContentNotAvailableView.swift; sourceTree = "<group>"; };
+		B8123456000000000000001E /* AppMaintenanceView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppMaintenanceView.swift; path = ../Sources/ErasmusApp/UI/ErrorScreens/AppMaintenanceView.swift; sourceTree = "<group>"; };
+		B91234560000000000000020 /* AvailableCities.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AvailableCities.swift; path = ../Sources/ErasmusApp/Core/Config/AvailableCities.swift; sourceTree = "<group>"; };
+		BA1234560000000000000022 /* CityRequestManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CityRequestManager.swift; path = ../Sources/ErasmusApp/Services/Data/CityRequestManager.swift; sourceTree = "<group>"; };
+		BB1234560000000000000024 /* CityComingSoonView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CityComingSoonView.swift; path = ../Sources/ErasmusApp/UI/ErrorScreens/CityComingSoonView.swift; sourceTree = "<group>"; };
+		BC1234560000000000000026 /* CityPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CityPicker.swift; path = ../Sources/ErasmusApp/UI/Components/CityPicker.swift; sourceTree = "<group>"; };
+		BD1234560000000000000028 /* FollowListView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FollowListView.swift; path = ../Sources/ErasmusApp/Features/Profile/FollowListView.swift; sourceTree = "<group>"; };
+		BE123456000000000000002A /* GeocodeCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GeocodeCache.swift; path = ../Sources/ErasmusApp/Services/Map/GeocodeCache.swift; sourceTree = "<group>"; };
+		BF123456000000000000002C /* CityGuide.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CityGuide.swift; path = ../Sources/ErasmusApp/Core/Models/CityGuide.swift; sourceTree = "<group>"; };
+		C012345600000000000000D3 /* CityGuideView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CityGuideView.swift; path = ../Sources/ErasmusApp/Features/Explore/CityGuideView.swift; sourceTree = "<group>"; };
+		C112345600000000000000D5 /* PhoneAuthManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhoneAuthManager.swift; path = ../Sources/ErasmusApp/Services/Auth/PhoneAuthManager.swift; sourceTree = "<group>"; };
+		C212345600000000000000D7 /* VerifyEmailBanner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VerifyEmailBanner.swift; path = ../Sources/ErasmusApp/UI/Components/VerifyEmailBanner.swift; sourceTree = "<group>"; };
 		C377D978A878D8D169040DA8 /* PostDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PostDetailView.swift; path = Sources/ErasmusApp/Features/Post/PostDetailView.swift; sourceTree = SOURCE_ROOT; };
 		CD3A72937D4D5C8877B74823 /* NotificationModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationModel.swift; path = Sources/ErasmusApp/Core/Models/NotificationModel.swift; sourceTree = "<group>"; };
 		D3309C48B75AFC285E3B349F /* GroupFeaturesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GroupFeaturesView.swift; path = Sources/ErasmusApp/Features/Groups/GroupFeaturesView.swift; sourceTree = SOURCE_ROOT; };
 		D8CC82BD15FB8C962A9FDDC4 /* Pods-Erasmus_App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Erasmus_App.debug.xcconfig"; path = "Target Support Files/Pods-Erasmus_App/Pods-Erasmus_App.debug.xcconfig"; sourceTree = "<group>"; };
 		EA44DBF82DBF80AD31CB8C99 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = ../Sources/ErasmusApp/Features/Profile/SettingsView.swift; sourceTree = "<group>"; };
 		FBEDF721358466BD3D2232C7 /* FavoritesManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FavoritesManager.swift; path = Sources/ErasmusApp/Services/Favorites/FavoritesManager.swift; sourceTree = SOURCE_ROOT; };
+		AAAA00000000000000000002 /* HousingManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HousingManager.swift; path = Sources/ErasmusApp/Services/Data/HousingManager.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -245,6 +299,7 @@
 			isa = PBXGroup;
 			children = (
 				FBEDF721358466BD3D2232C7 /* FavoritesManager.swift */,
+				AAAA00000000000000000002 /* HousingManager.swift */,
 			);
 			name = Favorites;
 			sourceTree = "<group>";
@@ -307,6 +362,7 @@
 				831C34382EEB9BD700E33724 /* Erasmus_App.json */,
 				831C34392EEB9BD700E33724 /* Erasmus_AppApp.swift */,
 				831C343A2EEB9BD700E33724 /* FirebaseConfig.swift */,
+				AA1234560000000000000001 /* NavigationRouter.swift */,
 			);
 			name = App;
 			path = Sources/ErasmusApp/App;
@@ -353,7 +409,6 @@
 			children = (
 				831C34452EEB9BD700E33724 /* ModernOnboardingComponents.swift */,
 				831C34462EEB9BD700E33724 /* ModernOnboardingFlow.swift */,
-				831C34472EEB9BD700E33724 /* OnboardingView.swift */,
 			);
 			path = Onboarding;
 			sourceTree = "<group>";
@@ -372,7 +427,6 @@
 				831C34442EEB9BD700E33724 /* Login */,
 				831C34482EEB9BD700E33724 /* Onboarding */,
 				831C344E2EEB9BD700E33724 /* SignUp */,
-				831C344F2EEB9BD700E33724 /* AuthView.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -408,6 +462,7 @@
 				831C34572EEB9BD700E33724 /* CreatePostView.swift */,
 				831C34582EEB9BD700E33724 /* ModernCreatePostView.swift */,
 				2829E7DACFBF4DB49430CD1A /* EventCreateView.swift */,
+				AB1234560000000000000004 /* EventDetailView.swift */,
 			);
 			path = Post;
 			sourceTree = "<group>";
@@ -484,6 +539,9 @@
 			isa = PBXGroup;
 			children = (
 				8399C52D2EF43E6E001BC9C6 /* ModernBadgeView.swift */,
+				CA1234560000000000CACHE02 /* CachedAsyncImage.swift */,
+				CA1234560000000000CACHE04 /* ImageCache.swift */,
+				CA1234560000000000HAPTIC2 /* HapticManager.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -629,6 +687,29 @@
 			isa = PBXGroup;
 			children = (
 				EA44DBF82DBF80AD31CB8C99 /* SettingsView.swift */,
+				AC1234560000000000000006 /* BlockedUsersView.swift */,
+				AD1234560000000000000008 /* AppErrorManager.swift */,
+				AE123456000000000000000A /* SupportViews.swift */,
+				AF123456000000000000000C /* FriendRequestsView.swift */,
+				B012345600000000000000E /* EmailChangeView.swift */,
+				B11234560000000000000010 /* DeleteAccountView.swift */,
+				B21234560000000000000012 /* AppConfig.swift */,
+				B31234560000000000000014 /* AppAnalytics.swift */,
+				B41234560000000000000016 /* AppStates.swift */,
+				B51234560000000000000018 /* NetworkMonitor.swift */,
+				B6123456000000000000001A /* NoConnectionView.swift */,
+				B7123456000000000000001C /* ContentNotAvailableView.swift */,
+				B8123456000000000000001E /* AppMaintenanceView.swift */,
+				B91234560000000000000020 /* AvailableCities.swift */,
+				BA1234560000000000000022 /* CityRequestManager.swift */,
+				BB1234560000000000000024 /* CityComingSoonView.swift */,
+				BC1234560000000000000026 /* CityPicker.swift */,
+				BD1234560000000000000028 /* FollowListView.swift */,
+				BE123456000000000000002A /* GeocodeCache.swift */,
+				BF123456000000000000002C /* CityGuide.swift */,
+				C012345600000000000000D3 /* CityGuideView.swift */,
+				C112345600000000000000D5 /* PhoneAuthManager.swift */,
+				C212345600000000000000D7 /* VerifyEmailBanner.swift */,
 			);
 			path = Profile;
 			sourceTree = "<group>";
@@ -820,13 +901,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Erasmus_App/Pods-Erasmus_App-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Erasmus_App/Pods-Erasmus_App-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -863,8 +940,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				831C34712EEB9BD700E33724 /* FirebaseConfig.swift in Sources */,
+				AA1234560000000000000002 /* NavigationRouter.swift in Sources */,
 				831C34742EEB9BD700E33724 /* ModernCreatePostView.swift in Sources */,
 				8399C52F2EF43E6E001BC9C6 /* ModernBadgeView.swift in Sources */,
+				CA1234560000000000CACHE01 /* CachedAsyncImage.swift in Sources */,
+				CA1234560000000000CACHE03 /* ImageCache.swift in Sources */,
+				CA1234560000000000HAPTIC1 /* HapticManager.swift in Sources */,
 				831C34772EEB9BD700E33724 /* ModernOnboardingFlow.swift in Sources */,
 				831C34782EEB9BD700E33724 /* CreatePostView.swift in Sources */,
 				831C34792EEB9BD700E33724 /* UserProfileView.swift in Sources */,
@@ -879,7 +960,6 @@
 				8399C5482EF43FC7001BC9C6 /* LocationManager.swift in Sources */,
 				8399C5492EF43FC7001BC9C6 /* PostManager.swift in Sources */,
 				8399C54A2EF43FC7001BC9C6 /* GroupManager.swift in Sources */,
-				831C347F2EEB9BD700E33724 /* OnboardingView.swift in Sources */,
 				831C34802EEB9BD700E33724 /* Models.swift in Sources */,
 				831C34812EEB9BD700E33724 /* Erasmus_AppApp.swift in Sources */,
 				831C34822EEB9BD700E33724 /* ChatView.swift in Sources */,
@@ -891,7 +971,6 @@
 				831C34862EEB9BD700E33724 /* UserProfile.swift in Sources */,
 				831C34872EEB9BD700E33724 /* PersonCardView.swift in Sources */,
 				831C34882EEB9BD700E33724 /* EventCardView.swift in Sources */,
-				831C34892EEB9BD700E33724 /* AuthView.swift in Sources */,
 				831C348A2EEB9BD700E33724 /* ForgotPasswordView.swift in Sources */,
 				831C348C2EEB9BD700E33724 /* EntradaView.swift in Sources */,
 				836D5C412EEE3D8A00C027E4 /* ChatModels.swift in Sources */,
@@ -905,6 +984,29 @@
 				DB48CF972515FB4B631C5E82 /* NotificationManager.swift in Sources */,
 				7C520AAF59F1F6D1E8BE375E /* LocationSearchViewModel.swift in Sources */,
 				8E400CB91F21AC68F9AA4CF4 /* SettingsView.swift in Sources */,
+				AC1234560000000000000005 /* BlockedUsersView.swift in Sources */,
+				AD1234560000000000000007 /* AppErrorManager.swift in Sources */,
+				AE1234560000000000000009 /* SupportViews.swift in Sources */,
+				AF123456000000000000000B /* FriendRequestsView.swift in Sources */,
+				B012345600000000000000D /* EmailChangeView.swift in Sources */,
+				B112345600000000000000F /* DeleteAccountView.swift in Sources */,
+				B21234560000000000000011 /* AppConfig.swift in Sources */,
+				B31234560000000000000013 /* AppAnalytics.swift in Sources */,
+				B41234560000000000000015 /* AppStates.swift in Sources */,
+				B51234560000000000000017 /* NetworkMonitor.swift in Sources */,
+				B61234560000000000000019 /* NoConnectionView.swift in Sources */,
+				B7123456000000000000001B /* ContentNotAvailableView.swift in Sources */,
+				B8123456000000000000001D /* AppMaintenanceView.swift in Sources */,
+				B9123456000000000000001F /* AvailableCities.swift in Sources */,
+				BA1234560000000000000021 /* CityRequestManager.swift in Sources */,
+				BB1234560000000000000023 /* CityComingSoonView.swift in Sources */,
+				BC1234560000000000000025 /* CityPicker.swift in Sources */,
+				BD1234560000000000000027 /* FollowListView.swift in Sources */,
+				BE1234560000000000000029 /* GeocodeCache.swift in Sources */,
+				BF123456000000000000002B /* CityGuide.swift in Sources */,
+				C012345600000000000000D2 /* CityGuideView.swift in Sources */,
+				C112345600000000000000D4 /* PhoneAuthManager.swift in Sources */,
+				C212345600000000000000D6 /* VerifyEmailBanner.swift in Sources */,
 				B9682A26F7560430478D22BA /* MyGroupView.swift in Sources */,
 				81959742023FF26D122ACBED /* GroupChatView.swift in Sources */,
 				9C92615225BAD69AF1F4764D /* SocialModels.swift in Sources */,
@@ -916,9 +1018,11 @@
 				30DA6A080C264A6C45BBCAC0 /* OpenPlanDetailView.swift in Sources */,
 				8CF90CD7663DB5B81BDB5A84 /* PostDetailView.swift in Sources */,
 				9FE8915E1CCD5152A9FAD883 /* FavoritesManager.swift in Sources */,
+				AAAA00000000000000000001 /* HousingManager.swift in Sources */,
 				BDF75BD72B5C2DA91714014D /* SocialManager.swift in Sources */,
 				84D453862864F72CE39030DE /* GroupCreateView.swift in Sources */,
 				62CBD6E10EFC451F92E761DC /* EventCreateView.swift in Sources */,
+				AB1234560000000000000003 /* EventDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

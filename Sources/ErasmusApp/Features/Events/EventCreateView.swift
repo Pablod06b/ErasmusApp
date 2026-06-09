@@ -28,9 +28,7 @@ struct EventCreateView: View {
     @State private var errorMessage = ""
     @State private var showSuccess = false
 
-    private let cities = ["Salamanca", "Madrid", "Barcelona", "Valencia", "Roma",
-                          "París", "Berlín", "Lisboa", "Milán", "Ámsterdam",
-                          "Praga", "Viena", "Budapest", "Varsovia", "Dublín"]
+    private let cities = AvailableCities.activeNames
 
     private let categories = ["Social", "Deporte", "Cultura", "Música",
                                "Gastronomía", "Tecnología", "Arte", "Naturaleza", "Otro"]
@@ -213,7 +211,10 @@ struct EventCreateView: View {
             ]
 
             try await ref.setData(data)
-
+            AppAnalytics.logEventCreate(category: category, destination: city)
+            #if os(iOS)
+            HapticManager.shared.success()
+            #endif
             showSuccess = true
         } catch {
             errorMessage = "No se pudo publicar el evento. Comprueba tu conexión."

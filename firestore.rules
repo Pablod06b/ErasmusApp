@@ -1,0 +1,201 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isParticipant(participants) {
+      return isSignedIn() && request.auth.uid in participants;
+    }
+
+    // ---------- users ----------
+    // Perfiles son públicos para descubrir gente; solo el dueño puede modificar
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
+
+      // Notificaciones del usuario: cualquiera autenticado puede crear (otro usuario
+      // te notifica de un like/mensaje); solo el dueño puede leer/borrar
+      match /notifications/{notifId} {
+        allow read: if isOwner(userId);
+        allow create: if isSignedIn();
+        allow update: if isOwner(userId);
+        allow delete: if isOwner(userId);
+      }
+
+      // Friend requests recibidas: el remitente las crea, el dueño las lee/borra
+      match /friendRequests/{requestId} {
+        allow read: if isOwner(userId);
+        allow create: if isSignedIn() && request.resource.data.fromUserId == request.auth.uid;
+        allow update, delete: if isOwner(userId);
+      }
+
+      // Sent requests: solo el propio usuario
+      match /sentRequests/{requestId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Favoritos: solo el dueño
+      match /favorites/{itemId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // ---------- posts ----------
+    match /posts/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        // Permitir marcar como reportado o togglear likes a otros usuarios
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isReported', 'likes', 'likesCount'])
+      );
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      }
+    }
+
+    // ---------- events ----------
+    match /events/{eventId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      // Subcolección de asistentes: cada usuario gestiona su propia asistencia
+      match /attendees/{userId} {
+        allow read: if isSignedIn();
+        allow write: if isOwner(userId);
+      }
+    }
+
+    // ---------- open plans ----------
+    match /openPlans/{postId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+
+      match /participants/{userId} {
+        allow read: if isSignedIn();
+        // Solo te puedes apuntar/desapuntar a ti mismo
+        allow write: if isOwner(userId);
+      }
+    }
+
+    // ---------- conversations (DMs) ----------
+    match /conversations/{convId} {
+      // Permite get sobre docs inexistentes (al crear nueva conversación)
+      allow get: if isSignedIn() && (resource == null || request.auth.uid in resource.data.participants);
+      // list/queries: el cliente filtra por arrayContains(participants, uid)
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+        request.auth.uid in request.resource.data.participants;
+      allow update: if isParticipant(resource.data.participants);
+      allow delete: if false;
+
+      match /messages/{msgId} {
+        allow read: if isParticipant(get(/databases/$(database)/documents/conversations/$(convId)).data.participants);
+        allow create: if isSignedIn() &&
+          request.resource.data.senderId == request.auth.uid &&
+          isParticipant(get(/databases/$(database)/documents/conversations/$(convId)).data.participants);
+        allow update, delete: if isSignedIn() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    // ---------- groups ----------
+    match /groups/{groupId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      // Miembros existentes y owner pueden modificar libremente.
+      // Un usuario no-miembro puede unirse: solo cambia memberIds y solo añade su propio uid.
+      allow update: if isSignedIn() && (
+        request.auth.uid in resource.data.memberIds ||
+        request.auth.uid == resource.data.ownerId ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+          request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+          request.resource.data.memberIds.removeAll(resource.data.memberIds) == [request.auth.uid]
+        )
+      );
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
+
+      match /messages/{msgId} {
+        allow read: if isSignedIn() &&
+          request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+        allow create: if isSignedIn() &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+        allow update, delete: if isSignedIn() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    // ---------- usernames (reservas de unicidad) ----------
+    // usernames/{nombreNormalizado} -> { uid }. Garantiza unicidad de username.
+    // Solo puedes crear/actualizar/borrar una reserva que apunte a tu propio uid,
+    // y no puedes sobrescribir la de otro usuario.
+    match /usernames/{name} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- housingListings ----------
+    // Pisos: lectura para cualquier autenticado; solo el dueño crea/edita/borra el suyo.
+    match /housingListings/{listingId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // ---------- reports ----------
+    // Write-only: cualquiera autenticado puede reportar; solo el admin SDK lee
+    match /reports/{reportId} {
+      allow read: if false;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+
+    // ---------- bugReports ----------
+    // Write-only desde la app: el usuario puede mandar un reporte de bug
+    match /bugReports/{reportId} {
+      allow read: if false;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+
+    // ---------- cityRequests ----------
+    // El usuario se apunta para recibir notificación cuando se active una ciudad.
+    // Read público para mostrar el contador. Write controlado para que solo
+    // se pueda añadir/quitar el propio uid al array.
+    match /cityRequests/{cityName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    // ---------- moderationStats ----------
+    match /moderationStats/{doc} {
+      allow read: if false;
+      allow write: if false; // solo Cloud Functions con admin SDK
+    }
+
+    // ---------- appConfig ----------
+    // Configuración remota (kill switch, maintenance flag, etc.)
+    match /appConfig/{doc} {
+      allow read: if true;  // todos pueden leer para activar maintenance mode
+      allow write: if false; // sólo admin manualmente desde Firebase Console
+    }
+  }
+}

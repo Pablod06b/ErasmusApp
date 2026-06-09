@@ -52,6 +52,7 @@ struct SocialGroup: Identifiable, Codable {
     let city: String
     let inviteCode: String
     var imageUrl: String?
+    var ownerId: String?
     var memberIds: [String]
     var memberRoles: [String: String]
     let createdAt: Date
@@ -59,13 +60,14 @@ struct SocialGroup: Identifiable, Codable {
     var tasks: [GroupTask]
     var calendarEvents: [GroupCalendarEvent]
 
-    init(id: String, name: String, description: String, city: String, inviteCode: String, imageUrl: String? = nil, memberIds: [String] = [], memberRoles: [String: String] = [:], createdAt: Date = Date(), groupType: GroupType = .erasmus, tasks: [GroupTask] = [], calendarEvents: [GroupCalendarEvent] = []) {
+    init(id: String, name: String, description: String, city: String, inviteCode: String, imageUrl: String? = nil, ownerId: String? = nil, memberIds: [String] = [], memberRoles: [String: String] = [:], createdAt: Date = Date(), groupType: GroupType = .erasmus, tasks: [GroupTask] = [], calendarEvents: [GroupCalendarEvent] = []) {
         self.id = id
         self.name = name
         self.description = description
         self.city = city
         self.inviteCode = inviteCode
         self.imageUrl = imageUrl
+        self.ownerId = ownerId
         self.memberIds = memberIds
         self.memberRoles = memberRoles
         self.createdAt = createdAt

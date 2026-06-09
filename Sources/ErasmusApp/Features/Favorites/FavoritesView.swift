@@ -1,11 +1,14 @@
 // FavoritesView.swift
 import SwiftUI
+import FirebaseFirestore
+import FirebaseAuth
 
 struct FavoritesView: View {
     @StateObject private var favoritesManager = FavoritesManager.shared
     @EnvironmentObject var authManager: FirebaseAuthManager
 
     @State private var selectedTab: FavoritesTab = .todos
+    @State private var navPath: [FavoritesRoute] = []
 
     enum FavoritesTab: String, CaseIterable {
         case todos = "Todos"
@@ -23,23 +26,26 @@ struct FavoritesView: View {
         }
     }
 
+    /// IDs sencillos para ser Hashable sin importar el modelo completo.
+    enum FavoritesRoute: Hashable {
+        case post(String)   // postId
+        case event(String)  // eventId / firestoreId
+        case user(String)   // userId
+        case city(String)   // cityName
+    }
+
     var filteredItems: [SavedItem] {
         switch selectedTab {
-        case .todos:
-            return favoritesManager.savedItems
-        case .publicaciones:
-            return favoritesManager.savedItems.filter { $0.type == .post || $0.type == .event }
-        case .ciudades:
-            return favoritesManager.savedItems.filter { $0.type == .city }
-        case .personas:
-            return favoritesManager.savedItems.filter { $0.type == .user }
+        case .todos:        return favoritesManager.savedItems
+        case .publicaciones: return favoritesManager.savedItems.filter { $0.type == .post || $0.type == .event }
+        case .ciudades:     return favoritesManager.savedItems.filter { $0.type == .city }
+        case .personas:     return favoritesManager.savedItems.filter { $0.type == .user }
         }
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navPath) {
             VStack(spacing: 0) {
-                // Tab Selector
                 tabSelector
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
@@ -50,7 +56,7 @@ struct FavoritesView: View {
                     ScrollView {
                         LazyVStack(spacing: 12) {
                             ForEach(filteredItems) { item in
-                                FavoriteItemRow(item: item)
+                                FavoriteItemRow(item: item, onTap: { push(item) })
                             }
                         }
                         .padding(.horizontal, 16)
@@ -62,10 +68,41 @@ struct FavoritesView: View {
             .background(Color(UIColor.systemGroupedBackground))
             .navigationTitle("Guardados")
             .navigationBarTitleDisplayMode(.large)
+            .navigationDestination(for: FavoritesRoute.self) { route in
+                routeDestination(route)
+            }
             .onAppear {
                 if let userId = authManager.currentUser?.id {
                     favoritesManager.loadFavorites(for: userId)
                 }
+            }
+        }
+    }
+
+    // MARK: - Navigation push
+    private func push(_ item: SavedItem) {
+        switch item.type {
+        case .post:   navPath.append(.post(item.itemId))
+        case .event:  navPath.append(.event(item.itemId))
+        case .user:   navPath.append(.user(item.itemId))
+        case .city:   navPath.append(.city(item.itemId))
+        }
+    }
+
+    @ViewBuilder
+    private func routeDestination(_ route: FavoritesRoute) -> some View {
+        switch route {
+        case .post(let id):
+            SavedPostLoader(postId: id).environmentObject(authManager)
+        case .event(let id):
+            SavedEventLoader(eventId: id).environmentObject(authManager)
+        case .user(let id):
+            SavedUserProfileLoader(userId: id).environmentObject(authManager)
+        case .city(let name):
+            if let city = AvailableCities.all.first(where: { $0.name == name }) {
+                CityComingSoonView(city: city)
+            } else {
+                ContentUnavailableView("Ciudad no encontrada", systemImage: "globe.slash")
             }
         }
     }
@@ -153,48 +190,61 @@ struct FavoritesView: View {
 
 struct FavoriteItemRow: View {
     let item: SavedItem
+    let onTap: () -> Void
     @StateObject private var favoritesManager = FavoritesManager.shared
+    @State private var isOpening = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            // Icon / Thumbnail
-            typeIcon
+        Button(action: {
+            isOpening = true
+            onTap()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { isOpening = false }
+        }) {
+            HStack(spacing: 14) {
+                typeIcon
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                if let subtitle = item.subtitle {
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.title)
+                        .font(.headline)
                         .lineLimit(1)
+                    if let subtitle = item.subtitle {
+                        Text(subtitle)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    HStack(spacing: 4) {
+                        typeLabel
+                        Spacer()
+                        Text(item.savedAt.formatted(.relative(presentation: .named)))
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
                 }
-                HStack(spacing: 4) {
-                    typeLabel
-                    Spacer()
-                    Text(item.savedAt.formatted(.relative(presentation: .named)))
-                        .font(.caption2)
+
+                Spacer()
+
+                if isOpening {
+                    ProgressView().scaleEffect(0.8)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
                         .foregroundColor(.secondary)
                 }
             }
-
-            Spacer()
-
-            // Remove Button
-            Button(action: {
-                Task { await removeItem() }
-            }) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title3)
-                    .foregroundColor(.gray.opacity(0.5))
-            }
-            .buttonStyle(PlainButtonStyle())
+            .padding(14)
+            .background(Color(UIColor.secondarySystemGroupedBackground))
+            .cornerRadius(16)
+            .shadow(color: .black.opacity(0.03), radius: 5, x: 0, y: 2)
         }
-        .padding(14)
-        .background(Color(UIColor.secondarySystemGroupedBackground))
-        .cornerRadius(16)
-        .shadow(color: .black.opacity(0.03), radius: 5, x: 0, y: 2)
+        .buttonStyle(PlainButtonStyle())
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) {
+                Task { await removeItem() }
+            } label: {
+                Label("Eliminar", systemImage: "bookmark.slash")
+            }
+        }
     }
 
     @ViewBuilder
@@ -252,13 +302,112 @@ struct FavoriteItemRow: View {
     }
 
     private func removeItem() async {
-        // Remove based on type
+        guard let userId = Auth.auth().currentUser?.uid else { return }
         switch item.type {
+        case .post:
+            if let post = await PostManager.shared.fetchPost(id: item.itemId) {
+                await favoritesManager.togglePost(post)
+            }
+        case .event:
+            let stub = Evento(title: item.title, location: "", date: "",
+                              category: "", firestoreId: item.itemId)
+            await favoritesManager.toggleEvent(stub)
         case .city:
-            let cities = CityInfo.sampleCities.filter { $0.name == item.itemId }
-            if let city = cities.first { await favoritesManager.toggleCity(city) }
-        default:
-            break
+            if let city = CityInfo.sampleCities.first(where: { $0.name == item.itemId }) {
+                await favoritesManager.toggleCity(city)
+            }
+        case .user:
+            // removeFavorite directly
+            _ = userId
+            let db = Firestore.firestore()
+            if let snap = try? await db.collection("users").document(userId)
+                .collection("favorites")
+                .whereField("itemId", isEqualTo: item.itemId)
+                .whereField("type", isEqualTo: "user")
+                .getDocuments() {
+                for doc in snap.documents { try? await doc.reference.delete() }
+            }
+        }
+    }
+}
+
+// MARK: - Lazy loaders for Guardados navigation
+
+struct SavedPostLoader: View {
+    let postId: String
+    @EnvironmentObject var authManager: FirebaseAuthManager
+    @State private var post: ErasmusPost?
+    @State private var isLoading = true
+
+    var body: some View {
+        Group {
+            if isLoading {
+                ProgressView("Cargando publicación…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let post {
+                PostDetailView(post: post).environmentObject(authManager)
+            } else {
+                ContentUnavailableView("Publicación no disponible", systemImage: "doc.slash")
+            }
+        }
+        .task {
+            post = await PostManager.shared.fetchPost(id: postId)
+            isLoading = false
+        }
+    }
+}
+
+struct SavedEventLoader: View {
+    let eventId: String
+    @EnvironmentObject var authManager: FirebaseAuthManager
+    @State private var evento: Evento?
+    @State private var isLoading = true
+    private let db = Firestore.firestore()
+
+    var body: some View {
+        Group {
+            if isLoading {
+                ProgressView("Cargando evento…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let evento {
+                EventDetailView(evento: evento).environmentObject(authManager)
+            } else {
+                ContentUnavailableView("Evento no disponible", systemImage: "calendar.badge.exclamationmark")
+            }
+        }
+        .task {
+            if let doc = try? await db.collection("events").document(eventId).getDocument(),
+               doc.exists {
+                var e = try? doc.data(as: Evento.self)
+                e?.firestoreId = doc.documentID
+                evento = e
+            }
+            isLoading = false
+        }
+    }
+}
+
+struct SavedUserProfileLoader: View {
+    let userId: String
+    @EnvironmentObject var authManager: FirebaseAuthManager
+    @State private var profile: ExtendedUserProfile?
+    @State private var isLoading = true
+
+    var body: some View {
+        Group {
+            if isLoading {
+                ProgressView("Cargando perfil…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let profile {
+                UserProfileView(userToDisplay: profile).environmentObject(authManager)
+            } else {
+                ContentUnavailableView("Perfil no disponible", systemImage: "person.slash")
+            }
+        }
+        .task {
+            let db = Firestore.firestore()
+            if let snap = try? await db.collection("users").document(userId).getDocument(),
+               let p = try? snap.data(as: UserProfile.self) {
+                profile = p.toExtendedUserProfile()
+            }
+            isLoading = false
         }
     }
 }

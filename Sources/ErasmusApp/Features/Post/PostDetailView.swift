@@ -12,6 +12,7 @@ struct PostDetailView: View {
 
     @State private var comments: [PostComment] = []
     @State private var newComment = ""
+    @State private var replyingTo: PostComment? = nil
     @State private var isLiked = false
     @State private var likesCount = 0
     @State private var isLiking = false
@@ -83,7 +84,7 @@ struct PostDetailView: View {
             Group {
                 if let imageName = post.imageName, !imageName.isEmpty {
                     if let url = URL(string: imageName) {
-                        AsyncImage(url: url) { img in img.resizable().scaledToFill() }
+                        CachedAsyncImage(url: url) { img in img.resizable().scaledToFill() }
                             placeholder: { postGradient }
                     } else if UIImage(named: imageName) != nil {
                         Image(imageName).resizable().scaledToFill()
@@ -143,6 +144,9 @@ struct PostDetailView: View {
             Button(action: {
                 guard !isLiking, let userId = authManager.currentUser?.id else { return }
                 isLiking = true
+                #if os(iOS)
+                HapticManager.shared.like()
+                #endif
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
                     isLiked.toggle()
                     likesCount += isLiked ? 1 : -1
@@ -174,7 +178,12 @@ struct PostDetailView: View {
             }
 
             // Save
-            Button(action: { Task { await favoritesManager.togglePost(post) } }) {
+            Button(action: {
+                #if os(iOS)
+                HapticManager.shared.save()
+                #endif
+                Task { await favoritesManager.togglePost(post) }
+            }) {
                 Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
                     .foregroundColor(isSaved ? .blue : .secondary)
             }
@@ -348,12 +357,50 @@ struct PostDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 20)
             } else {
+                let topLevel = comments.filter { $0.parentId == nil }
+                let repliesByParent = Dictionary(grouping: comments.filter { $0.parentId != nil }) { $0.parentId ?? "" }
                 LazyVStack(spacing: 14) {
-                    ForEach(comments) { comment in
-                        CommentRow(comment: comment)
+                    ForEach(topLevel) { comment in
+                        commentRow(comment, isReply: false)
+                        ForEach(repliesByParent[comment.id] ?? []) { reply in
+                            commentRow(reply, isReply: true)
+                                .padding(.leading, 44)
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private func commentRow(_ comment: PostComment, isReply: Bool) -> some View {
+        let myId = authManager.currentUser?.id ?? ""
+        return CommentRow(
+            comment: comment,
+            isReply: isReply,
+            isLiked: comment.likedBy.contains(myId),
+            onLike: { Task { await handleCommentLike(comment) } },
+            onReply: { replyingTo = comment }
+        )
+    }
+
+    private func handleCommentLike(_ comment: PostComment) async {
+        guard let myId = authManager.currentUser?.id else { return }
+        let currentlyLiked = comment.likedBy.contains(myId)
+        // Optimista
+        if let idx = comments.firstIndex(where: { $0.id == comment.id }) {
+            if currentlyLiked {
+                comments[idx].likedBy.removeAll { $0 == myId }
+                comments[idx].likes = max(0, comments[idx].likes - 1)
+            } else {
+                comments[idx].likedBy.append(myId)
+                comments[idx].likes += 1
+            }
+        }
+        let (_, likes) = await postManager.toggleCommentLike(
+            postId: post.id.uuidString, commentId: comment.id, userId: myId, isLiked: currentlyLiked
+        )
+        if let idx = comments.firstIndex(where: { $0.id == comment.id }) {
+            comments[idx].likes = likes
         }
     }
 
@@ -362,6 +409,26 @@ struct PostDetailView: View {
     private var commentInputBar: some View {
         VStack(spacing: 0) {
             Divider()
+            if let replyingTo = replyingTo {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrowshape.turn.up.left.fill")
+                        .font(.caption2)
+                        .foregroundColor(.blue)
+                    Text("Respondiendo a \(replyingTo.userName)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button {
+                        self.replyingTo = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            }
             HStack(spacing: 10) {
                 // Avatar
                 Circle()
@@ -472,11 +539,13 @@ struct PostDetailView: View {
             userName: user.displayName,
             userPhotoURL: user.photoURL.isEmpty ? nil : user.photoURL,
             content: trimmed,
-            createdAt: Date()
+            createdAt: Date(),
+            parentId: replyingTo?.id
         )
         // Optimistic update
         comments.append(comment)
         newComment = ""
+        replyingTo = nil
         // Persist to Firebase
         Task {
             await postManager.addComment(postId: post.id.uuidString, comment: comment)
@@ -488,16 +557,14 @@ struct PostDetailView: View {
 
 struct CommentRow: View {
     let comment: PostComment
+    var isReply: Bool = false
+    var isLiked: Bool = false
+    var onLike: () -> Void = {}
+    var onReply: () -> Void = {}
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            AsyncImage(url: URL(string: "https://picsum.photos/40/40?random=\(comment.userId.prefix(4))")) { img in
-                img.resizable().scaledToFill()
-            } placeholder: {
-                Circle().fill(Color.gray.opacity(0.2))
-            }
-            .frame(width: 36, height: 36)
-            .clipShape(Circle())
+            UserAvatarView(photoURL: comment.userPhotoURL, name: comment.userName, size: isReply ? 28 : 36)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -515,15 +582,17 @@ struct CommentRow: View {
                     .lineSpacing(3)
 
                 HStack(spacing: 14) {
-                    Button(action: {}) {
+                    Button(action: onLike) {
                         HStack(spacing: 4) {
-                            Image(systemName: "heart").font(.caption)
+                            Image(systemName: isLiked ? "heart.fill" : "heart").font(.caption)
                             Text("\(comment.likes)").font(.caption)
                         }
-                        .foregroundColor(.secondary)
+                        .foregroundColor(isLiked ? .red : .secondary)
                     }
-                    Button(action: {}) {
-                        Text("Responder").font(.caption).foregroundColor(.secondary)
+                    if !isReply {
+                        Button(action: onReply) {
+                            Text("Responder").font(.caption).foregroundColor(.secondary)
+                        }
                     }
                 }
             }

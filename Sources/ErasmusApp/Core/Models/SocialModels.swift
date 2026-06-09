@@ -251,6 +251,8 @@ struct PostComment: Identifiable, Codable {
     let content: String
     let createdAt: Date
     var likes: Int = 0
+    var likedBy: [String] = []
+    var parentId: String? = nil
 }
 
 // MARK: - Saved Item (Favorites)

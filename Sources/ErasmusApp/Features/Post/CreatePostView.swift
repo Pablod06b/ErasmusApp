@@ -6,8 +6,7 @@ import MapKit
 
 struct CreatePostView: View {
     @Binding var posts: [ErasmusPost]
-    @Binding var showSheet: Bool // Add binding to control parent sheet
-    @Binding var selectedFilter: String // Add binding to update filter
+    @Binding var showSheet: Bool
     @State private var selectedType: PostType
     
     // Core Fields
@@ -40,12 +39,11 @@ struct CreatePostView: View {
     @State private var showErrorAlert = false
     @Environment(\.dismiss) var dismiss
 
-    let destinations = ["Salamanca", "Madrid", "Barcelona", "Valencia"]
+    let destinations = AvailableCities.activeNames
     
-    init(posts: Binding<[ErasmusPost]>, showSheet: Binding<Bool>, selectedFilter: Binding<String>, preselectedType: PostType = .event) {
+    init(posts: Binding<[ErasmusPost]>, showSheet: Binding<Bool>, preselectedType: PostType = .event) {
         self._posts = posts
         self._showSheet = showSheet
-        self._selectedFilter = selectedFilter
         self._selectedType = State(initialValue: preselectedType)
     }
 
@@ -336,15 +334,6 @@ struct CreatePostView: View {
                         )
                     }
                     
-                    switch newPost.type {
-                    case .event: selectedFilter = "Eventos"
-                    case .recommendation: selectedFilter = "Recomendación"
-                    case .personalPlan: selectedFilter = "Plan personal"
-                    case .announcement: selectedFilter = "Anuncio"
-                    case .openMessage: selectedFilter = "Mensaje abierto"
-                    default: selectedFilter = "Todos"
-                    }
-                    
                     isUploading = false
                     showSheet = false
                 }
@@ -398,7 +387,8 @@ struct EventFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             DatePicker("Fecha y Hora", selection: $date, displayedComponents: [.date, .hourAndMinute])
-            
+                .datePickerStyle(.compact)
+
             Text("Ubicación exacta").font(.headline).foregroundColor(.secondary)
             
             VStack(alignment: .leading, spacing: 0) {
@@ -489,7 +479,8 @@ struct OpenPlanFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             DatePicker("Fecha aproximada", selection: $date, displayedComponents: [.date, .hourAndMinute])
-            
+                .datePickerStyle(.compact)
+
             Stepper("Personas necesarias: \(participantsNeeded)", value: $participantsNeeded, in: 1...20)
             
             Text("Detalles del plan").font(.headline).foregroundColor(.secondary)
@@ -637,8 +628,7 @@ struct ConfirmPostView: View {
 
 struct CreatePostOptionsView: View {
     @Binding var showSheet: Bool
-    @Binding var posts: [ErasmusPost] // Receive posts binding
-    @Binding var selectedFilter: String // Receive filter binding
+    @Binding var posts: [ErasmusPost]
     @State private var selectedType: PostType?
     @State private var showEventCreate = false
     
@@ -720,7 +710,6 @@ struct CreatePostOptionsView: View {
                 CreatePostView(
                     posts: $posts,
                     showSheet: $showSheet,
-                    selectedFilter: $selectedFilter,
                     preselectedType: type
                 )
             }

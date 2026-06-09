@@ -10,7 +10,7 @@ struct EventCardView: View {
             // Image with Overlay
             ZStack(alignment: .topTrailing) {
                 if let imageURL = evento.imageURL, !imageURL.isEmpty, let url = URL(string: imageURL) {
-                    AsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image):
                             image.resizable().scaledToFill().frame(height: 140).clipped()
@@ -181,8 +181,7 @@ struct EventSignUpButton: View {
         Button(action: {
             if !isSignedUp {
                 #if os(iOS)
-                let impactHeavy = UIImpactFeedbackGenerator(style: .heavy)
-                impactHeavy.impactOccurred()
+                HapticManager.shared.heavy()
                 #endif
                 
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {

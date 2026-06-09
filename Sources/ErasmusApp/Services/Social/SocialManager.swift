@@ -10,11 +10,90 @@ class SocialManager: ObservableObject {
     @Published var friendRequests: [FriendRequest] = []
     @Published var pendingRequestCount: Int = 0
     @Published var isLoading: Bool = false
+    @Published var blockedUserIds: Set<String> = []
 
     private let db = Firestore.firestore()
     private var requestsListener: ListenerRegistration?
 
     private init() {}
+
+    deinit {
+        requestsListener?.remove()
+    }
+
+    // MARK: - Block / Unblock
+
+    /// Bloquea un usuario: lo añade a mi lista de bloqueados y limpia mis listas locales.
+    /// Importante: las reglas de Firestore solo permiten escribir en tu propio doc, así
+    /// que NO tocamos el doc del bloqueado (eso lo hace una Cloud Function si existe).
+    func block(userId targetId: String) async throws {
+        guard let myId = Auth.auth().currentUser?.uid, myId != targetId else { return }
+        let myRef = db.collection("users").document(myId)
+        try await myRef.updateData([
+            "blockedUserIds": FieldValue.arrayUnion([targetId]),
+            "followingIds": FieldValue.arrayRemove([targetId]),
+            "followerIds": FieldValue.arrayRemove([targetId]),
+            "friendIds": FieldValue.arrayRemove([targetId]),
+            "pendingFriendRequestIds": FieldValue.arrayRemove([targetId]),
+            "sentFriendRequestIds": FieldValue.arrayRemove([targetId])
+        ])
+        blockedUserIds.insert(targetId)
+        AppAnalytics.logUserBlock(targetUserId: targetId)
+    }
+
+    func unblock(userId targetId: String) async throws {
+        guard let myId = Auth.auth().currentUser?.uid else { return }
+        try await db.collection("users").document(myId).updateData([
+            "blockedUserIds": FieldValue.arrayRemove([targetId])
+        ])
+        blockedUserIds.remove(targetId)
+    }
+
+    func isBlocked(userId targetId: String) -> Bool {
+        blockedUserIds.contains(targetId)
+    }
+
+    /// Carga los IDs bloqueados desde Firestore. Llámalo al inicio de sesión.
+    func loadBlockedUsers() async {
+        guard let myId = Auth.auth().currentUser?.uid else { return }
+        if let snap = try? await db.collection("users").document(myId).getDocument(),
+           let ids = snap.data()?["blockedUserIds"] as? [String] {
+            await MainActor.run { self.blockedUserIds = Set(ids) }
+        }
+    }
+
+    /// Carga los perfiles completos de los bloqueados (para el listado de Settings)
+    func fetchBlockedProfiles() async -> [UserProfile] {
+        guard !blockedUserIds.isEmpty else { return [] }
+        var results: [UserProfile] = []
+        for uid in blockedUserIds {
+            if let snap = try? await db.collection("users").document(uid).getDocument(),
+               let data = snap.data() {
+                if let profile = decodeProfile(data: data, id: uid) {
+                    results.append(profile)
+                }
+            }
+        }
+        return results
+    }
+
+    private func decodeProfile(data: [String: Any], id: String) -> UserProfile? {
+        guard let email = data["email"] as? String,
+              let displayName = data["displayName"] as? String else { return nil }
+        return UserProfile(
+            id: id,
+            email: email,
+            displayName: displayName,
+            username: data["username"] as? String ?? "",
+            createdAt: (data["createdAt"] as? Timestamp)?.dateValue() ?? Date(),
+            lastLogin: (data["lastLogin"] as? Timestamp)?.dateValue() ?? Date(),
+            interests: data["interests"] as? [String] ?? [],
+            destination: data["destination"] as? String ?? "",
+            photoURL: data["photoURL"] as? String ?? "",
+            bio: data["bio"] as? String ?? "",
+            onboardingCompleted: data["onboardingCompleted"] as? Bool ?? false
+        )
+    }
 
     // MARK: - Follow / Unfollow
 
@@ -40,6 +119,7 @@ class SocialManager: ObservableObject {
             message: "Ha empezado a seguirte",
             relatedItemId: myId
         )
+        AppAnalytics.logFollow(targetUserId: targetId)
     }
 
     func unfollow(userId targetId: String) async throws {
@@ -58,7 +138,22 @@ class SocialManager: ObservableObject {
     // MARK: - Friend Requests
 
     func sendFriendRequest(toUserId targetId: String, toUserName: String, toUserPhotoURL: String? = nil) async throws {
-        guard let myId = Auth.auth().currentUser?.uid else { return }
+        guard let myId = Auth.auth().currentUser?.uid, myId != targetId else { return }
+
+        // Idempotency: si ya envié solicitud, evita duplicar.
+        let existing = try? await db.collection("users").document(targetId)
+            .collection("friendRequests")
+            .whereField("fromUserId", isEqualTo: myId)
+            .whereField("status", isEqualTo: "pending")
+            .limit(to: 1)
+            .getDocuments()
+        if let existing, !existing.documents.isEmpty {
+            // Asegura el flag en MI documento aunque ya exista la solicitud
+            try? await db.collection("users").document(myId).updateData([
+                "sentFriendRequestIds": FieldValue.arrayUnion([targetId])
+            ])
+            return
+        }
 
         let myDoc = try await db.collection("users").document(myId).getDocument()
         let myName = myDoc.data()?["displayName"] as? String ?? "Usuario"
@@ -90,9 +185,15 @@ class SocialManager: ObservableObject {
         try await db.collection("users").document(myId)
             .collection("sentRequests").document(request.id).setData(requestData)
 
-        // Add to pending list
+        // Add to pending list on receiver and sent list on sender
         let targetRef = db.collection("users").document(targetId)
         try await targetRef.updateData(["pendingFriendRequestIds": FieldValue.arrayUnion([myId])])
+
+        try await db.collection("users").document(myId).updateData([
+            "sentFriendRequestIds": FieldValue.arrayUnion([targetId])
+        ])
+
+        AppAnalytics.logFriendRequestSent(targetUserId: targetId)
 
         // relatedItemId = request.id so the receiver can accept/reject using it
         await sendNotification(
@@ -132,7 +233,10 @@ class SocialManager: ObservableObject {
         ], forDocument: myRef)
 
         let theirRef = db.collection("users").document(fromUserId)
-        batch.updateData(["friendIds": FieldValue.arrayUnion([myId])], forDocument: theirRef)
+        batch.updateData([
+            "friendIds": FieldValue.arrayUnion([myId]),
+            "sentFriendRequestIds": FieldValue.arrayRemove([myId])
+        ], forDocument: theirRef)
 
         try await batch.commit()
 
@@ -164,6 +268,28 @@ class SocialManager: ObservableObject {
         try await requestsRef.document(actualRequestId).updateData(["status": "rejected"])
         try await db.collection("users").document(myId)
             .updateData(["pendingFriendRequestIds": FieldValue.arrayRemove([fromUserId])])
+        // También limpia el flag de "enviada" en el remitente
+        try await db.collection("users").document(fromUserId)
+            .updateData(["sentFriendRequestIds": FieldValue.arrayRemove([myId])])
+    }
+
+    /// Cancela una solicitud de amistad que YO envié al usuario `targetId`.
+    func cancelFriendRequest(toUserId targetId: String) async throws {
+        guard let myId = Auth.auth().currentUser?.uid else { return }
+
+        // Borra cualquier doc de solicitud pendiente que yo le haya mandado
+        let query = try? await db.collection("users").document(targetId)
+            .collection("friendRequests")
+            .whereField("fromUserId", isEqualTo: myId)
+            .getDocuments()
+        if let docs = query?.documents {
+            for d in docs { try? await d.reference.delete() }
+        }
+
+        try? await db.collection("users").document(myId)
+            .updateData(["sentFriendRequestIds": FieldValue.arrayRemove([targetId])])
+        try? await db.collection("users").document(targetId)
+            .updateData(["pendingFriendRequestIds": FieldValue.arrayRemove([myId])])
     }
 
     func removeFriend(userId targetId: String) async throws {
@@ -226,7 +352,7 @@ class SocialManager: ObservableObject {
 
     func socialStatus(with userId: String, myProfile: UserProfile) -> SocialStatus {
         if myProfile.friendIds.contains(userId) { return .friends }
-        if myProfile.pendingFriendRequestIds.contains(userId) { return .requestSent }
+        if (myProfile.sentFriendRequestIds ?? []).contains(userId) { return .requestSent }
         if myProfile.followingIds.contains(userId) { return .following }
         return .none
     }

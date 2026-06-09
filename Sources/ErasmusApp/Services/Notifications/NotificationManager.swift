@@ -7,19 +7,27 @@ class NotificationManager: ObservableObject {
     static let shared = NotificationManager()
     private let db = Firestore.firestore()
     private var listener: ListenerRegistration?
-    
+
     @Published var notifications: [AppNotification] = []
-    
+    /// Toast activo — se limpia automáticamente a los 10 segundos.
+    @Published var activeToast: AppNotification?
+
+    private var toastTimer: Timer?
+    /// IDs de notificaciones ya mostradas como toast en esta sesión.
+    private var shownToastIds: Set<String> = []
+    /// Fecha de inicio de sesión (para ignorar notificaciones viejas).
+    private let sessionStart = Date()
+
     var unreadCount: Int {
         notifications.filter { !$0.isRead }.count
     }
-    
-    var currentToast: AppNotification? {
-        return notifications.first(where: { !$0.isRead })
-    }
-    
+
     private init() {}
-    
+
+    deinit {
+        listener?.remove()
+    }
+
     func startListening() {
         guard let uid = Auth.auth().currentUser?.uid else { return }
         
@@ -27,8 +35,38 @@ class NotificationManager: ObservableObject {
             .order(by: "date", descending: true)
             .addSnapshotListener { [weak self] snapshot, error in
                 guard let self = self, let documents = snapshot?.documents else { return }
-                self.notifications = documents.compactMap { try? $0.data(as: AppNotification.self) }
+                let updated = documents.compactMap { try? $0.data(as: AppNotification.self) }
+                DispatchQueue.main.async {
+                    self.notifications = updated
+                    self.showToastForNewNotifications(updated)
+                }
             }
+    }
+
+    private func showToastForNewNotifications(_ updated: [AppNotification]) {
+        // Solo notificaciones sin leer, llegadas después de que abrimos sesión,
+        // y que aún no hayamos mostrado como toast.
+        guard let candidate = updated.first(where: { notif in
+            guard !notif.isRead,
+                  let id = notif.id, !shownToastIds.contains(id),
+                  notif.date >= sessionStart
+            else { return false }
+            return true
+        }) else { return }
+
+        guard let id = candidate.id else { return }
+        shownToastIds.insert(id)
+        activeToast = candidate
+
+        toastTimer?.invalidate()
+        toastTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
+            DispatchQueue.main.async { self?.activeToast = nil }
+        }
+    }
+
+    func dismissToast() {
+        toastTimer?.invalidate()
+        activeToast = nil
     }
     
     func stopListening() {
